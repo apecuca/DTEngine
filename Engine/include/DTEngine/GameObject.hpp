@@ -104,7 +104,8 @@ private:
 public:
     EntityHandle<Transform> transform;
 
-    bool clickable;
+    bool active = true;
+    bool clickable = true;
     std::string tag;
     std::string name;
 

@@ -244,8 +244,9 @@ void RenderingSystem::RenderPass(unsigned int& frameBufferObject, const RenderPa
 
     for (auto& spr : renderers)
     {
-        // Skip renderers who are yet to be destroyed (invalid)
+        // Skip invalid renderers
         if (spr->IsMarkedForDestruction()) continue;
+        if (!spr->gameObject.active || !spr->enabled) continue;
 
         if (renderType == RenderPassType::SOLID) {
             if (!spr->gameObject.clickable) continue;

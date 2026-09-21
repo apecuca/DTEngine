@@ -13,6 +13,7 @@ namespace DTEngine
 
 class Rigidbody;
 class BoxCollider;
+class GameObject;
 struct Collision;
 struct RaycastHit;
 
@@ -21,6 +22,7 @@ struct POHandler
 public:
     Rigidbody* rb = nullptr;
     BoxCollider* col = nullptr;
+    GameObject* obj = nullptr;
 };
 
 struct CollisionPair

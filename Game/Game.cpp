@@ -34,10 +34,11 @@ Game::Game()
         auto spr = player->AddComponent<SpriteRenderer>();
         spr->color = Vector4(0.6f, 1.0f, 1.0f, 1.0f);
         spr->renderOrder = 1;
-        player->AddComponent<SuperComponent>();
+        auto SUPER = player->AddComponent<SuperComponent>();
 
         // Enemy
         auto enemy = WorldManager::Instantiate();
+        SUPER->AddRandomObject(enemy);
         enemy->SetLayer("Enemy");
         enemy->transform->SetPosition(Vector2(-2.0f, 2.0f));
         enemy->AddComponent<SpriteRenderer>();
@@ -96,5 +97,5 @@ Game::Game()
         auto cam = Camera::main->gameObject.AddComponent<CameraFollow>();
     });
 
-    WorldManager::LoadWorld(secondIndex);
+    WorldManager::LoadWorld(firstIndex);
 }

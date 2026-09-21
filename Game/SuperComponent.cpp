@@ -93,6 +93,16 @@ void SuperComponent::Update()
         WorldManager::LoadWorld(1);
 
     //
+    // OBJECT PERMANENCE
+    //
+
+    if (InputManager::GetKeyDown(DTK_O) && randomObject) {
+        auto c = randomObject->GetComponent<Rigidbody>();
+        c->enabled = !c->enabled;
+        //randomObject->active = !randomObject->active;
+    }
+
+    //
     // MOVEMENT 
     //
 
@@ -130,6 +140,12 @@ void SuperComponent::LateUpdate()
 {
     //
 }
+
+void SuperComponent::AddRandomObject(EntityHandle<GameObject> _obj)
+{
+    randomObject = _obj;
+}
+
 
 void SuperComponent::OnCollisionEnter(Collision& col)
 {

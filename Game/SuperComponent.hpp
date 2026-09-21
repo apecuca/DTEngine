@@ -18,6 +18,8 @@ public:
     virtual ~SuperComponent();
     SuperComponent(GameObject& _gameObject);
 
+    void AddRandomObject(EntityHandle<GameObject> _obj);
+
     void Awake() override;
 
     void Start() override;
@@ -38,6 +40,7 @@ private:
     EntityHandle<Rigidbody> rb;
     EntityHandle<Transform> child;
     EntityHandle<CameraFollow> cam;
+    EntityHandle<GameObject> randomObject;
     
     float moveSpeed = 4.0f;
     float jumpForce = 7.5f;

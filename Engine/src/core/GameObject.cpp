@@ -153,7 +153,9 @@ void GameObject::InternalAwake()
     // Avoid dispatching messages to components destroyed mid-frame
     for (auto& ref : componentRefs) {
         if (!ref.IsLive()) continue;
-        static_cast<Component*>(ref.ptr)->Awake();
+        Component* c = static_cast<Component*>(ref.ptr);
+        if (c->enabled)
+            c->Awake();
     }
 }
 
@@ -161,14 +163,18 @@ void GameObject::InternalStart()
 {
     for (auto& ref : componentRefs) {
         if (!ref.IsLive()) continue;
-        static_cast<Component*>(ref.ptr)->Start();
+        Component* c = static_cast<Component*>(ref.ptr);
+        if (c->enabled)
+            c->Start();
     }
 }
 void GameObject::InternalFixedUpdate()
 {
     for (auto& ref : componentRefs) {
         if (!ref.IsLive()) continue;
-        static_cast<Component*>(ref.ptr)->FixedUpdate();
+        Component* c = static_cast<Component*>(ref.ptr);
+        if (c->enabled)
+            c->FixedUpdate();
     }
 }
 
@@ -176,7 +182,9 @@ void GameObject::InternalUpdate()
 {
     for (auto& ref : componentRefs) {
         if (!ref.IsLive()) continue;
-        static_cast<Component*>(ref.ptr)->Update();
+        Component* c = static_cast<Component*>(ref.ptr);
+        if (c->enabled)
+            c->Update();
     }
 }
 
@@ -184,7 +192,9 @@ void GameObject::InternalLateUpdate()
 {
     for (auto& ref : componentRefs) {
         if (!ref.IsLive()) continue;
-        static_cast<Component*>(ref.ptr)->LateUpdate();
+        Component* c = static_cast<Component*>(ref.ptr);
+        if (c->enabled)
+            c->LateUpdate();
     }
 }
 
@@ -196,6 +206,9 @@ void GameObject::ReceiveCollisionMessage(Collision& collision)
         if (!ref.IsLive()) continue;
 
         Component* component = static_cast<Component*>(ref.ptr);
+        if (!component->enabled)
+            return;
+
         switch (collision.type) {
             case CollisionType::ENTER:
                 component->OnCollisionEnter(collision);
@@ -218,6 +231,9 @@ void GameObject::ReceiveSensorMessage(Collision& collision)
         if (!ref.IsLive()) continue;
 
         Component* component = static_cast<Component*>(ref.ptr);
+        if (!component->enabled)
+            return;
+
         switch (collision.type) {
             case CollisionType::ENTER:
                 component->OnSensorEnter(collision);

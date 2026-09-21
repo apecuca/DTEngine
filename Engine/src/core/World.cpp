@@ -115,9 +115,14 @@ void World::WorldStart()
 
 void World::WorldFixedUpdate()
 {
-    for (auto& ref : objectRefs)
-        if (ref.IsLive())
-            static_cast<GameObject*>(ref.ptr)->InternalFixedUpdate();
+    for (auto& ref : objectRefs) {
+        if (ref.IsLive()) {
+            GameObject* obj = static_cast<GameObject*>(ref.ptr);
+            if (obj->active)
+                obj->InternalFixedUpdate();
+
+        }
+    }
 }
 
 void World::WorldUpdate()
@@ -128,12 +133,20 @@ void World::WorldUpdate()
 
     // Update behaviour
     // IsLive skips objects destroyed earlier in the current frame
-    for (auto& ref : objectRefs)
-        if (ref.IsLive())
-            static_cast<GameObject*>(ref.ptr)->InternalUpdate();
+    for (auto& ref : objectRefs) {
+        if (ref.IsLive()) {
+            GameObject* obj = static_cast<GameObject*>(ref.ptr);
+            if (obj->active)
+                obj->InternalUpdate();
+        }
+    }
 
     // Late update behaviour
-    for (auto& ref : objectRefs)
-        if (ref.IsLive())
-            static_cast<GameObject*>(ref.ptr)->InternalLateUpdate();
+    for (auto& ref : objectRefs) {
+        if (ref.IsLive()) {
+            GameObject* obj = static_cast<GameObject*>(ref.ptr);
+            if (obj->active)
+                obj->InternalLateUpdate();
+        }
+    }
 }

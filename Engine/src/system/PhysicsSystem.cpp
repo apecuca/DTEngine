@@ -51,6 +51,7 @@ void PhysicsSystem::AddPhysicsSource(Rigidbody* rb)
     
     POHandler newPO;
     newPO.rb = rb;
+    newPO.obj = &rb->gameObject;
     activeBodies.emplace_back(newPO);
 }
 
@@ -78,6 +79,7 @@ void PhysicsSystem::AddCollider(BoxCollider* col)
 
     POHandler newPO;
     newPO.col = col;
+    newPO.obj = &col->gameObject;
     activeBodies.emplace_back(newPO);
 }
 
@@ -111,7 +113,8 @@ void PhysicsSystem::UpdatePhysics()
     // the end of the frame. Anything destroyed before that is already dead:
     // its transform handle is invalid, so it must not be simulated
     for (auto& body : activeBodies)
-        if (IsLiveBody(body.rb)) body.rb->UpdatePhysics();
+        if (IsLiveBody(body.rb) && body.obj->active && body.rb->enabled) 
+            body.rb->UpdatePhysics();
 
     DetectAndResolveCollisions();
     DispatchCollisionMessages();
@@ -124,9 +127,11 @@ void PhysicsSystem::DetectAndResolveCollisions()
         // Bodies without a live collider (Rigidbody only, or destroyed
         // this frame) can't collide
         if (!IsLiveBody(activeBodies[i].col)) continue;
+        if (!activeBodies[i].col->enabled || !activeBodies[i].obj->active) continue;
 
         for (size_t j = i + 1; j < activeBodies.size(); j++) {
             if (!IsLiveBody(activeBodies[j].col)) continue;
+            if (!activeBodies[j].col->enabled || !activeBodies[j].obj->active) continue;
 
             POHandler bodyA = activeBodies[i];
             BoxCollider* a = bodyA.col;
@@ -174,8 +179,8 @@ void PhysicsSystem::ResolveCollision(POHandler& a, POHandler& b,
     // Resolve only against live, dynamic (non-kinematic) rigidbodies. A
     // RemoveComponent<Rigidbody>() can leave a live collider beside a marked
     // rigidbody, so the liveness of the collider doesn't imply this one's
-    Rigidbody* rbA = (IsLiveBody(a.rb) && !a.rb->isKinematic) ? a.rb : nullptr;
-    Rigidbody* rbB = (IsLiveBody(b.rb) && !b.rb->isKinematic) ? b.rb : nullptr;
+    Rigidbody* rbA = (IsLiveBody(a.rb) && a.rb->enabled && !a.rb->isKinematic) ? a.rb : nullptr;
+    Rigidbody* rbB = (IsLiveBody(b.rb) && b.rb->enabled && !b.rb->isKinematic) ? b.rb : nullptr;
 
     // Nothing to resolve if both sides are static or kinematic
     if (!rbA && !rbB) return;

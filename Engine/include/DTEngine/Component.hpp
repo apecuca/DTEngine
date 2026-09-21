@@ -49,7 +49,7 @@ private:
 
 public:
     GameObject& gameObject;
-
+    bool enabled = true;
 };
 
 }
