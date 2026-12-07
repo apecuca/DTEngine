@@ -21,6 +21,9 @@ set(ENGINE_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/InputSystem.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/PhysicsSystem.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/PoolSystem.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/system/UISystem.hpp
+
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUIContext.hpp
 )
 
 set(ENGINE_SOURCES
@@ -58,6 +61,10 @@ set(ENGINE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/InputSystem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/PhysicsSystem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/PoolSystem.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/system/UISystem.cpp
+
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUI.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUIContext.cpp
 )
 
 # ---- library ----

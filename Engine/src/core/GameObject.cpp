@@ -6,8 +6,10 @@
 #include "system/SystemRegistry.hpp"
 #include "system/PhysicsSystem.hpp"
 #include "system/PoolSystem.hpp"
+#include "system/UISystem.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <iostream>
 #include <string>
 
@@ -195,6 +197,28 @@ void GameObject::InternalLateUpdate()
         Component* c = static_cast<Component*>(ref.ptr);
         if (c->enabled)
             c->LateUpdate();
+    }
+}
+
+void GameObject::InternalOnGUI()
+{
+    UISystem* ui = SystemRegistry::GetSystem<UISystem>();
+    if (ui == nullptr)
+        return;
+
+    // Indexed over a fixed count: an AddComponent inside OnGUI may grow
+    // (and reallocate) componentRefs; new components wait for next frame
+    const std::size_t count = componentRefs.size();
+    for (std::size_t i = 0; i < count; i++) {
+        EntitySlotRef ref = componentRefs[i];
+        if (!ref.IsLive()) continue;
+
+        Component* c = static_cast<Component*>(ref.ptr);
+        if (!c->enabled) continue;
+
+        ui->BeginComponentScope(*c);
+        c->OnGUI();
+        ui->EndComponentScope();
     }
 }
 

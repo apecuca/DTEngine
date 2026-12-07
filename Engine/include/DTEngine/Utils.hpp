@@ -328,6 +328,34 @@ bool operator== (const Vector4& lhs, const Vector4& rhs);
 bool operator!= (const Vector4& lhs, const Vector4& rhs);
 
 ///
+/// SHAPES
+///
+
+// Axis-aligned rectangle. In UI space it is in window pixels with the
+// origin at the top-left and Y growing downwards; (x, y) is the top-left corner.
+// Aggregate on purpose, so it can be written inline: GUI::Box({ 10, 10, 200, 40 })
+struct Rect
+{
+public:
+    // Half-open: the right and bottom edges are outside the rect
+    bool Contains(const Vector2& point) const;
+
+    // Overlapping area of both rects (zero-sized when they don't overlap)
+    Rect Intersect(const Rect& other) const;
+
+    Vector2 Position() const;
+    Vector2 Size() const;
+
+public:
+    float x = 0.0f, y = 0.0f;
+    float width = 0.0f, height = 0.0f;
+};
+
+// Exact float comparison
+bool operator== (const Rect& lhs, const Rect& rhs);
+bool operator!= (const Rect& lhs, const Rect& rhs);
+
+///
 /// MATRICES
 ///
 

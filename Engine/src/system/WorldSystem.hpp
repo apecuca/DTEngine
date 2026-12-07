@@ -50,6 +50,7 @@ protected:
 private:
     void UpdateActiveWorld();
     void FixedUpdateActiveWorld();
+    void OnGUIActiveWorld();
 
     // Applies a pending world load, if any (safe point only)
     void ProcessWorldLoad();

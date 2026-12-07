@@ -67,7 +67,12 @@ void SuperComponent::Update()
     if (InputManager::GetKeyDown(DTK_NUMPAD0)) {
         if (Camera::main)
             WorldManager::Destroy(Camera::main->gameObject);
-        return;
+        else {
+            auto newCam = WorldManager::Instantiate();
+            newCam->AddComponent<Camera>();
+            cam = newCam->AddComponent<CameraFollow>();
+            cam->SetTarget(gameObject.transform);
+        }
     }
     else if (cam && child) {
         if (InputManager::GetKeyDown(DTK_NUMPAD1)) {
@@ -102,36 +107,22 @@ void SuperComponent::Update()
         //randomObject->active = !randomObject->active;
     }
 
-    //
-    // MOVEMENT 
-    //
-
-    if (InputManager::GetKey(DTK_LCTRL)) {
-        /*
-        if (Camera::main)
-            gameObject.transform->SetPosition(Camera::main->ScreenToWorldPoint(InputManager::GetMousePosition()));
-        rb->linearVelocity = Vector2::zero();
-
-        if (InputManager::GetKey(DTK_R))
-            gameObject.transform->localRotation += 180.0f * TimeManager::GetDeltaTime();
-        */
-    }
-    else {
-        if (InputManager::GetKey(DTK_RIGHT))
-            x += 1.0f;
-        if (InputManager::GetKey(DTK_LEFT))
-            x -= 1.0f;
-
-        if (InputManager::GetKey(DTK_SPACE) && grounded)
-            rb->linearVelocity.y = jumpForce;
-    }
-
     if (InputManager::GetKeyDown(DTK_C) && child) {
         if (gameObject.transform->ChildCount() == 0)
             child->SetParent(gameObject.transform);
         else
             child->SetParent(nullptr);
     }
+
+    //
+    // MOVEMENT 
+    //
+
+    if (InputManager::GetKey(DTK_RIGHT)) x += 1.0f;
+    if (InputManager::GetKey(DTK_LEFT)) x -= 1.0f;
+
+    if (InputManager::GetKey(DTK_SPACE) && grounded)
+        rb->linearVelocity.y = jumpForce;
 
     rb->linearVelocity.x = x * moveSpeed;
 }

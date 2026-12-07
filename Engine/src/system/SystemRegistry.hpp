@@ -16,6 +16,7 @@ class TimeSystem;
 class InputSystem;
 class InternalSystem;
 class PhysicsSystem;
+class UISystem;
 
 class SystemRegistry
 {
@@ -55,6 +56,7 @@ private:
     std::unique_ptr<TimeSystem> timeSystem;
     std::unique_ptr<InputSystem> inputSystem;
     std::unique_ptr<PhysicsSystem> physicsSystem;
+    std::unique_ptr<UISystem> uiSystem;
 };
 
 }

@@ -34,6 +34,7 @@ private:
     void WorldStart();
     void WorldFixedUpdate();
     void WorldUpdate();
+    void WorldOnGUI();
 
 private:
     // References to this world's objects inside the PoolSystem

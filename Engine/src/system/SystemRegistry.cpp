@@ -7,6 +7,7 @@
 #include "system/InputSystem.hpp"
 #include "system/PhysicsSystem.hpp"
 #include "system/PoolSystem.hpp"
+#include "system/UISystem.hpp"
 
 #include <iostream>
 #include <stdexcept>
@@ -38,6 +39,7 @@ bool SystemRegistry::IsFullyWorking() const
     if (timeSystem == nullptr) return false;
     if (inputSystem == nullptr) return false;
     if (physicsSystem == nullptr) return false;
+    if (uiSystem == nullptr) return false;
 
     return true;
 }
@@ -72,11 +74,22 @@ bool SystemRegistry::InitWorks(const std::string& assetsPath, const std::string&
     if (!inputSystem->Init()) return false;
     systems[typeid(InputSystem)] = inputSystem.get();
 
+    // Last: it builds on top of everything above (rendering, input, world)
+    uiSystem = std::make_unique<UISystem>();
+    if (!uiSystem->Init()) return false;
+    systems[typeid(UISystem)] = uiSystem.get();
+
     return true;
 }
 
 void SystemRegistry::UnloadEverything()
 {
+    // First, while the GL context still exists. Unregistered too, so
+    // nothing torn down afterwards (e.g. an OnDestroy calling GUI)
+    // reaches a freed system
+    systems.erase(typeid(UISystem));
+    uiSystem.reset();
+
     worldSystem.reset();
     physicsSystem.reset();
     inputSystem.reset();

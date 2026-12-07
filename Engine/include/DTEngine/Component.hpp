@@ -33,6 +33,11 @@ private:
     // Called every frame after Update
     virtual void LateUpdate() {}
 
+    // Called once per frame after LateUpdate, the only place where
+    // GUI/GUILayout calls are valid. Immediate mode: describe the UI
+    // again every frame, nothing persists
+    virtual void OnGUI() {}
+
     // Called the instant the component is marked for destruction (on RemoveComponent(c))
     virtual void OnMarkedForDestruction() {}
 

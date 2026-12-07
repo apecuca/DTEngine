@@ -150,3 +150,18 @@ void World::WorldUpdate()
         }
     }
 }
+
+void World::WorldOnGUI()
+{
+    // Indexed over a fixed count: an Instantiate inside OnGUI may grow
+    // (and reallocate) objectRefs; new objects wait for next frame
+    const std::size_t count = objectRefs.size();
+    for (std::size_t i = 0; i < count; i++) {
+        EntitySlotRef ref = objectRefs[i];
+        if (!ref.IsLive()) continue;
+
+        GameObject* obj = static_cast<GameObject*>(ref.ptr);
+        if (obj->active)
+            obj->InternalOnGUI();
+    }
+}

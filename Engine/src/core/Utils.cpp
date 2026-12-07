@@ -475,6 +475,52 @@ bool operator!= (const Vector4& lhs, const Vector4& rhs)
 } // namespace DTEngine
 
 //
+// RECT
+//
+
+bool Rect::Contains(const Vector2& point) const
+{
+    return point.x >= x && point.x < x + width &&
+           point.y >= y && point.y < y + height;
+}
+
+Rect Rect::Intersect(const Rect& other) const
+{
+    float left   = std::fmax(x, other.x);
+    float top    = std::fmax(y, other.y);
+    float right  = std::fmin(x + width,  other.x + other.width);
+    float bottom = std::fmin(y + height, other.y + other.height);
+
+    // No overlap collapses to an empty rect at the overlap corner
+    return Rect{ left, top, std::fmax(0.0f, right - left), std::fmax(0.0f, bottom - top) };
+}
+
+Vector2 Rect::Position() const
+{
+    return Vector2(x, y);
+}
+
+Vector2 Rect::Size() const
+{
+    return Vector2(width, height);
+}
+
+namespace DTEngine
+{
+
+bool operator== (const Rect& lhs, const Rect& rhs)
+{
+    return lhs.x == rhs.x && lhs.y == rhs.y && lhs.width == rhs.width && lhs.height == rhs.height;
+}
+
+bool operator!= (const Rect& lhs, const Rect& rhs)
+{
+    return !(lhs == rhs);
+}
+
+} // namespace DTEngine
+
+//
 // MATRIX3
 //
 

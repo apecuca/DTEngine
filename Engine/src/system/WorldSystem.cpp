@@ -2,6 +2,7 @@
 
 #include <DTEngine/World.hpp>
 #include "system/SystemRegistry.hpp"
+#include "system/UISystem.hpp"
 #include <DTEngine/WorldManager.hpp>
 #include <DTEngine/Camera.hpp>
 
@@ -78,6 +79,11 @@ void WorldSystem::ProcessWorldLoad()
     activeWorld.reset();
     activeWorld = std::make_unique<World>(bp.name);
 
+    // Widget state (hovered/pressed IDs) belonged to the old world's UI
+    UISystem* ui = SystemRegistry::GetSystem<UISystem>();
+    if (ui != nullptr)
+        ui->ResetState();
+
     if (bp.defaultObjects) {
         auto cam = activeWorld->Instantiate("Camera");
         cam->AddComponent<Camera>();
@@ -104,6 +110,11 @@ void WorldSystem::UpdateActiveWorld()
 void WorldSystem::FixedUpdateActiveWorld()
 {
     activeWorld->WorldFixedUpdate();
+}
+
+void WorldSystem::OnGUIActiveWorld()
+{
+    activeWorld->WorldOnGUI();
 }
 
 void WorldSystem::OnEndOfFrame()

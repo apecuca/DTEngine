@@ -11,6 +11,7 @@
 
 #include "SuperComponent.hpp"
 #include "CameraFollow.hpp"
+#include "DebugHud.hpp"
 
 #include <iostream>
 
@@ -35,6 +36,7 @@ Game::Game()
         spr->color = Vector4(0.6f, 1.0f, 1.0f, 1.0f);
         spr->renderOrder = 1;
         auto SUPER = player->AddComponent<SuperComponent>();
+        auto debugHUD = player->AddComponent<DebugHud>();
 
         // Enemy
         auto enemy = WorldManager::Instantiate();

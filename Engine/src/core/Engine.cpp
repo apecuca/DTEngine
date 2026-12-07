@@ -10,6 +10,7 @@
 #include "system/TimeSystem.hpp"
 #include "system/InputSystem.hpp"
 #include "system/PhysicsSystem.hpp"
+#include "system/UISystem.hpp"
 
 #include "GLFW/glfw3.h"
 #include <stdexcept>
@@ -41,6 +42,7 @@ void Engine::Run()
     TimeSystem* sys_time = systemRegistry->GetSystem<TimeSystem>();
     InputSystem* sys_input = systemRegistry->GetSystem<InputSystem>();
     PhysicsSystem* sys_physics = systemRegistry->GetSystem<PhysicsSystem>();
+    UISystem* sys_ui = systemRegistry->GetSystem<UISystem>();
 
     // Apply any world load requested before the loop started (e.g. from Game's
     // constructor). LoadWorld only marks the request as pending now.
@@ -76,6 +78,11 @@ void Engine::Run()
 
         // Update behaviours
         sys_world->UpdateActiveWorld();
+
+        // Immediate-mode GUI, after LateUpdate so it reads this frame's state
+        sys_ui->BeginFrame();
+        sys_world->OnGUIActiveWorld();
+        sys_ui->EndFrame();
 
         // Render call
         sys_rendering->RenderCycle();
