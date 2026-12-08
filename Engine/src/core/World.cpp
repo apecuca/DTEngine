@@ -5,8 +5,32 @@
 #include "system/PoolSystem.hpp"
 
 #include <algorithm>
+#include <cstddef>
 
 using namespace DTEngine;
+
+namespace
+{
+
+// Calls fn(object) for each live, active object among the first 'count'
+// refs. Indexed instead of range-for: a callback may Instantiate, which grows
+// (and may reallocate) refs mid-loop. Objects created during a pass are past
+// 'count' and wait for the next frame, after their Awake/Start
+template <typename Fn>
+void ForEachActiveObject(const std::vector<EntitySlotRef>& refs, std::size_t count, Fn&& fn)
+{
+    for (std::size_t i = 0; i < count && i < refs.size(); i++) {
+        // By value: refs may reallocate while fn runs
+        EntitySlotRef ref = refs[i];
+        if (!ref.IsLive()) continue;
+
+        GameObject* obj = static_cast<GameObject*>(ref.ptr);
+        if (obj->active)
+            fn(obj);
+    }
+}
+
+}
 
 World::~World()
 {
@@ -15,9 +39,12 @@ World::~World()
     if (pool == nullptr)
         return;
 
-    for (auto& ref : objectRefs)
+    // Indexed with a live size: Release runs destructors, which call OnDestroy
+    for (std::size_t i = 0; i < objectRefs.size(); i++) {
+        EntitySlotRef ref = objectRefs[i];
         if (ref.IsAlive())
             pool->Release(ref.ptr);
+    }
 }
 
 World::World(std::string _name) :
@@ -53,11 +80,14 @@ void World::Destroy(GameObject* obj)
     if (obj == nullptr)
         return;
 
-    for (auto& ref : objectRefs) {
-        if (!ref.IsAlive()) continue;
+    // Indexed: MarkForDestruction fires OnMarkedForDestruction, which may
+    // Instantiate and reallocate objectRefs. An object is listed only once
+    for (std::size_t i = 0; i < objectRefs.size(); i++) {
+        EntitySlotRef ref = objectRefs[i];
+        if (!ref.IsAlive() || ref.ptr != obj) continue;
 
-        if (ref.ptr == obj)
-            static_cast<GameObject*>(ref.ptr)->MarkForDestruction();
+        static_cast<GameObject*>(ref.ptr)->MarkForDestruction();
+        break;
     }
 }
 
@@ -67,13 +97,20 @@ void World::ProcessDestroyQueue()
     if (pool == nullptr)
         return;
 
+    // Both loops are indexed with a live size: OnDestroy (and the destructors
+    // run by Release) may Instantiate, reallocating objectRefs mid-loop.
+    // Objects created here are alive and survive the erase below
+
     // Release marked components before their owners so the component
     // slots are returned to the pool as well
-    for (auto& ref : objectRefs)
+    for (std::size_t i = 0; i < objectRefs.size(); i++) {
+        EntitySlotRef ref = objectRefs[i];
         if (ref.IsAlive())
             static_cast<GameObject*>(ref.ptr)->ProcessComponentDestructionQueue();
+    }
 
-    for (auto& ref : objectRefs) {
+    for (std::size_t i = 0; i < objectRefs.size(); i++) {
+        EntitySlotRef ref = objectRefs[i];
         if (!ref.IsAlive()) continue;
 
         GameObject* gameObject = static_cast<GameObject*>(ref.ptr);
@@ -115,14 +152,8 @@ void World::WorldStart()
 
 void World::WorldFixedUpdate()
 {
-    for (auto& ref : objectRefs) {
-        if (ref.IsLive()) {
-            GameObject* obj = static_cast<GameObject*>(ref.ptr);
-            if (obj->active)
-                obj->InternalFixedUpdate();
-
-        }
-    }
+    ForEachActiveObject(objectRefs, objectRefs.size(),
+        [](GameObject* obj) { obj->InternalFixedUpdate(); });
 }
 
 void World::WorldUpdate()
@@ -131,37 +162,20 @@ void World::WorldUpdate()
     WorldAwake();
     WorldStart();
 
-    // Update behaviour
+    // One count for both passes: an object instantiated during Update
+    // skips this frame's LateUpdate as well, not just the rest of Update.
     // IsLive skips objects destroyed earlier in the current frame
-    for (auto& ref : objectRefs) {
-        if (ref.IsLive()) {
-            GameObject* obj = static_cast<GameObject*>(ref.ptr);
-            if (obj->active)
-                obj->InternalUpdate();
-        }
-    }
+    const std::size_t count = objectRefs.size();
 
-    // Late update behaviour
-    for (auto& ref : objectRefs) {
-        if (ref.IsLive()) {
-            GameObject* obj = static_cast<GameObject*>(ref.ptr);
-            if (obj->active)
-                obj->InternalLateUpdate();
-        }
-    }
+    ForEachActiveObject(objectRefs, count,
+        [](GameObject* obj) { obj->InternalUpdate(); });
+
+    ForEachActiveObject(objectRefs, count,
+        [](GameObject* obj) { obj->InternalLateUpdate(); });
 }
 
 void World::WorldOnGUI()
 {
-    // Indexed over a fixed count: an Instantiate inside OnGUI may grow
-    // (and reallocate) objectRefs; new objects wait for next frame
-    const std::size_t count = objectRefs.size();
-    for (std::size_t i = 0; i < count; i++) {
-        EntitySlotRef ref = objectRefs[i];
-        if (!ref.IsLive()) continue;
-
-        GameObject* obj = static_cast<GameObject*>(ref.ptr);
-        if (obj->active)
-            obj->InternalOnGUI();
-    }
+    ForEachActiveObject(objectRefs, objectRefs.size(),
+        [](GameObject* obj) { obj->InternalOnGUI(); });
 }

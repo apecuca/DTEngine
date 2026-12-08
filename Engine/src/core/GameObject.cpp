@@ -15,12 +15,38 @@
 
 using namespace DTEngine;
 
+namespace
+{
+
+// Calls fn(component) for each live, enabled component. Indexed over the
+// count taken at the start: a callback may AddComponent, which grows (and
+// may reallocate) refs mid-loop. Components added during a pass wait for the next one
+template <typename Fn>
+void ForEachEnabledComponent(const std::vector<EntitySlotRef>& refs, Fn&& fn)
+{
+    const std::size_t count = refs.size();
+    for (std::size_t i = 0; i < count; i++) {
+        // By value: refs may reallocate while fn runs
+        EntitySlotRef ref = refs[i];
+        if (!ref.IsLive()) continue;
+
+        Component* c = static_cast<Component*>(ref.ptr);
+        if (c->enabled)
+            fn(c);
+    }
+}
+
+}
+
 GameObject::~GameObject()
 {
     PoolSystem* pool = SystemRegistry::GetSystem<PoolSystem>();
     if (pool != nullptr) {
-        // Destroyed whatever wasn't marked before. Safety net
-        for (auto& ref : componentRefs) {
+        // Destroyed whatever wasn't marked before. Safety net.
+        // Indexed with a live size: OnDestroy may AddComponent, and whatever
+        // it adds must be released here too instead of leaking in the pool
+        for (std::size_t i = 0; i < componentRefs.size(); i++) {
+            EntitySlotRef ref = componentRefs[i];
             if (!ref.IsAlive()) continue;
 
             static_cast<Component*>(ref.ptr)->OnDestroy();
@@ -89,7 +115,10 @@ void GameObject::ProcessComponentDestructionQueue()
     if (pool == nullptr)
         return;
 
-    for (auto& ref : componentRefs) {
+    // Indexed with a live size: OnDestroy may AddComponent, growing (and
+    // reallocating) componentRefs mid-loop
+    for (std::size_t i = 0; i < componentRefs.size(); i++) {
+        EntitySlotRef ref = componentRefs[i];
         if (!ref.IsAlive()) continue;
 
         Component* component = static_cast<Component*>(ref.ptr);
@@ -150,54 +179,32 @@ std::string GameObject::GetLayer() const
     return layer;
 }
 
+// The lifecycle passes skip components destroyed mid-frame (IsLive) and
+// disabled ones; see ForEachEnabledComponent
+
 void GameObject::InternalAwake()
 {
-    // Avoid dispatching messages to components destroyed mid-frame
-    for (auto& ref : componentRefs) {
-        if (!ref.IsLive()) continue;
-        Component* c = static_cast<Component*>(ref.ptr);
-        if (c->enabled)
-            c->Awake();
-    }
+    ForEachEnabledComponent(componentRefs, [](Component* c) { c->Awake(); });
 }
 
 void GameObject::InternalStart()
 {
-    for (auto& ref : componentRefs) {
-        if (!ref.IsLive()) continue;
-        Component* c = static_cast<Component*>(ref.ptr);
-        if (c->enabled)
-            c->Start();
-    }
+    ForEachEnabledComponent(componentRefs, [](Component* c) { c->Start(); });
 }
+
 void GameObject::InternalFixedUpdate()
 {
-    for (auto& ref : componentRefs) {
-        if (!ref.IsLive()) continue;
-        Component* c = static_cast<Component*>(ref.ptr);
-        if (c->enabled)
-            c->FixedUpdate();
-    }
+    ForEachEnabledComponent(componentRefs, [](Component* c) { c->FixedUpdate(); });
 }
 
 void GameObject::InternalUpdate()
 {
-    for (auto& ref : componentRefs) {
-        if (!ref.IsLive()) continue;
-        Component* c = static_cast<Component*>(ref.ptr);
-        if (c->enabled)
-            c->Update();
-    }
+    ForEachEnabledComponent(componentRefs, [](Component* c) { c->Update(); });
 }
 
 void GameObject::InternalLateUpdate()
 {
-    for (auto& ref : componentRefs) {
-        if (!ref.IsLive()) continue;
-        Component* c = static_cast<Component*>(ref.ptr);
-        if (c->enabled)
-            c->LateUpdate();
-    }
+    ForEachEnabledComponent(componentRefs, [](Component* c) { c->LateUpdate(); });
 }
 
 void GameObject::InternalOnGUI()
@@ -206,70 +213,51 @@ void GameObject::InternalOnGUI()
     if (ui == nullptr)
         return;
 
-    // Indexed over a fixed count: an AddComponent inside OnGUI may grow
-    // (and reallocate) componentRefs; new components wait for next frame
-    const std::size_t count = componentRefs.size();
-    for (std::size_t i = 0; i < count; i++) {
-        EntitySlotRef ref = componentRefs[i];
-        if (!ref.IsLive()) continue;
-
-        Component* c = static_cast<Component*>(ref.ptr);
-        if (!c->enabled) continue;
-
+    ForEachEnabledComponent(componentRefs, [ui](Component* c) {
         ui->BeginComponentScope(*c);
         c->OnGUI();
         ui->EndComponentScope();
-    }
+    });
 }
 
 void GameObject::ReceiveCollisionMessage(Collision& collision)
 {
-    // A callback may destroy this object, and the
-    // components after it must not be notified any more.
-    for (auto& ref : componentRefs) {
-        if (!ref.IsLive()) continue;
-
-        Component* component = static_cast<Component*>(ref.ptr);
-        if (!component->enabled)
-            return;
-
+    // A callback may destroy this object: that marks every component, so
+    // the ones after it fail IsLive and are not notified any more.
+    // A disabled component only skips itself
+    ForEachEnabledComponent(componentRefs, [&collision](Component* c) {
         switch (collision.type) {
             case CollisionType::ENTER:
-                component->OnCollisionEnter(collision);
+                c->OnCollisionEnter(collision);
                 break;
 
             case CollisionType::STAY:
-                component->OnCollisionStay(collision);
+                c->OnCollisionStay(collision);
                 break;
 
             case CollisionType::EXIT:
-                component->OnCollisionExit(collision);
+                c->OnCollisionExit(collision);
                 break;
         }
-    }
+    });
 }
 
 void GameObject::ReceiveSensorMessage(Collision& collision)
 {
-    for (auto& ref : componentRefs) {
-        if (!ref.IsLive()) continue;
-
-        Component* component = static_cast<Component*>(ref.ptr);
-        if (!component->enabled)
-            return;
-
+    // Same rules as ReceiveCollisionMessage
+    ForEachEnabledComponent(componentRefs, [&collision](Component* c) {
         switch (collision.type) {
             case CollisionType::ENTER:
-                component->OnSensorEnter(collision);
+                c->OnSensorEnter(collision);
                 break;
 
             case CollisionType::STAY:
-                component->OnSensorStay(collision);
+                c->OnSensorStay(collision);
                 break;
 
             case CollisionType::EXIT:
-                component->OnSensorExit(collision);
+                c->OnSensorExit(collision);
                 break;
         }
-    }
+    });
 }
