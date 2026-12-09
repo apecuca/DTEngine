@@ -24,6 +24,8 @@ set(ENGINE_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/UISystem.hpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUIContext.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIDrawList.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIRenderer.hpp
 )
 
 set(ENGINE_SOURCES
@@ -65,6 +67,8 @@ set(ENGINE_SOURCES
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUI.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUIContext.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIDrawList.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIRenderer.cpp
 )
 
 # ---- library ----

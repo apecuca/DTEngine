@@ -14,6 +14,7 @@ class Shader
 {
 friend class RenderingSystem;
 friend class SpriteRenderer;
+friend class UIRenderer;
 
 public:
     ~Shader();

@@ -32,14 +32,12 @@ void CameraFollow::Update()
 void CameraFollow::FixedUpdate()
 {
     if (followTarget != nullptr) {
-        auto cPos = gameObject.transform->GetPosition();
-        auto tPos = cPos;
-
-        if (followTarget)
-            tPos = followTarget->GetPosition();
-
-        auto newPos = DTMath::Lerp(cPos, tPos, 10.0f * TimeManager::GetFixedTimeStep());
-        gameObject.transform->SetPosition(newPos);
+        gameObject.transform->SetPosition(
+            DTMath::Lerp(
+                gameObject.transform->GetPosition(),
+                followTarget->GetPosition(),
+                10.0f * TimeManager::GetFixedTimeStep())
+        );
     }
 }
 

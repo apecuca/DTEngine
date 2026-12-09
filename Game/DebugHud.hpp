@@ -4,21 +4,17 @@
 
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GUI.hpp>
-#include <DTEngine/InputManager.hpp>
 
 class DebugHud : public Component {
 public:
     DebugHud(GameObject& go) : Component(go) {}
-    int frames = 0;
-    bool unbalanced = false;
-    void OnGUI() override {
-        if (++frames % 60 == 0) std::cout << "[DebugHud] OnGUI " << frames << "\n";
-        if (unbalanced) { GUI::PushID("leak"); unbalanced = false; }
-    }
-    void Update() override {
-        GUI::PushID(1);                              // deve avisar 1x e ser ignorado
-        if (InputManager::GetKeyDown(DTK_U)) unbalanced = true;
-        if (InputManager::GetKeyDown(DTK_E)) enabled = false;
+
+    void OnGUI() {
+        GUI::Box({ 20, 20, 300, 120 });                                          // canto superior esquerdo
+        GUI::Box({ 40, 40, 100, 100 });                                          // sobreposto: mais escuro onde cruza
+        GUI::DrawSprite({ 360, 20, 128, 128 }, 1);                               // grid.png (sprite interno 1)
+        GUI::DrawSprite({ 500, 20, 128, 128 }, 1, Vector4(1, 0.5f, 0.5f, 0.6f)); // tingido e translúcido
+        GUI::DrawSprite({ 640, 20, 64, 64 }, 999);                               // inválido: um aviso só
     }
 };
 

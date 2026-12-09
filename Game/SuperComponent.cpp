@@ -114,6 +114,10 @@ void SuperComponent::Update()
             child->SetParent(nullptr);
     }
 
+    if (InputManager::GetKey(DTK_LCTRL) && child) {
+        child->SetPosition(Camera::main->ScreenToWorldPoint(InputManager::GetMousePosition()));
+    }
+
     //
     // MOVEMENT 
     //

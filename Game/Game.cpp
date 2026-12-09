@@ -75,6 +75,7 @@ Game::Game()
         spr->color = Vector4(1.0f, 0.6f, 1.0f, 1.0f);
         spr->renderOrder = 1;
         auto super = player->AddComponent<SuperComponent>();
+        auto debugHUD = player->AddComponent<DebugHud>();
 
         // child
         auto child = WorldManager::Instantiate();

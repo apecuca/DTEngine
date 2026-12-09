@@ -9,6 +9,7 @@
 #include <DTEngine/Camera.hpp>
 #include "system/SystemRegistry.hpp"
 #include "system/PathSystem.hpp"
+#include "system/UISystem.hpp"
 
 #include <glad/glad.h>
 #include "GLFW/glfw3.h"
@@ -231,6 +232,11 @@ void RenderingSystem::RenderCycle()
     glBindVertexArray(screenquadVAO);
     glBindTexture(GL_TEXTURE_2D, worldFBT);
     glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    // UI PASS (on top of the world, straight to the window, in pixels)
+    UISystem* uiSystem = SystemRegistry::GetSystem<UISystem>();
+    if (uiSystem != nullptr)
+        uiSystem->Render();
 
     window->SwapBuffers();
 }

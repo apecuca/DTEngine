@@ -9,6 +9,7 @@ class Vector2;
 class Sprite
 {
 friend class SpriteRenderer;
+friend class UISystem;
 
 public:
     ~Sprite();

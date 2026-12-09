@@ -3,6 +3,8 @@
 #include "system/SystemRegistry.hpp"
 #include "system/UISystem.hpp"
 
+#include <stdexcept>
+
 using namespace DTEngine;
 
 namespace
@@ -18,6 +20,22 @@ UISystem* GetUIForCall(const char* caller)
     return ui;
 }
 
+}
+
+//
+// ELEMENTS
+//
+
+void GUI::Box(const Rect& rect)
+{
+    if (UISystem* ui = GetUIForCall("GUI::Box"))
+        ui->Box(rect);
+}
+
+void GUI::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint)
+{
+    if (UISystem* ui = GetUIForCall("GUI::DrawSprite"))
+        ui->DrawSprite(rect, spriteIndex, tint);
 }
 
 //
@@ -40,4 +58,18 @@ void GUI::PopID()
 {
     if (UISystem* ui = GetUIForCall("GUI::PopID"))
         ui->PopID();
+}
+
+//
+// STYLE
+//
+
+GUISkin& GUI::GetSkin()
+{
+    // Not restricted to OnGUI: the skin is configuration, not drawing
+    UISystem* ui = SystemRegistry::GetSystem<UISystem>();
+    if (ui == nullptr)
+        throw std::runtime_error("GUI::GetSkin called while the engine is not running");
+
+    return ui->GetSkin();
 }
