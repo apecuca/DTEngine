@@ -29,6 +29,8 @@ Game::Game()
     int firstIndex = WorldManager::RegisterWorld("First", []() {
         // Player
         auto player = WorldManager::Instantiate();
+        auto debugHUD = player->AddComponent<DebugHud>();
+        /*
         player->SetLayer("Player");
         player->AddComponent<Rigidbody>();
         player->AddComponent<BoxCollider>();
@@ -36,7 +38,6 @@ Game::Game()
         spr->color = Vector4(0.6f, 1.0f, 1.0f, 1.0f);
         spr->renderOrder = 1;
         auto SUPER = player->AddComponent<SuperComponent>();
-        auto debugHUD = player->AddComponent<DebugHud>();
 
         // Enemy
         auto enemy = WorldManager::Instantiate();
@@ -63,11 +64,13 @@ Game::Game()
         // Camera
         auto cam = Camera::main->gameObject.AddComponent<CameraFollow>();
         cam->SetTarget(player->transform);
+        */
     });
 
     int secondIndex = WorldManager::RegisterWorld("Second", []() {
         // Player
         auto player = WorldManager::Instantiate();
+        auto debugHUD = player->AddComponent<DebugHud>();
         player->SetLayer("Player");
         player->AddComponent<Rigidbody>();
         player->AddComponent<BoxCollider>();
@@ -75,7 +78,6 @@ Game::Game()
         spr->color = Vector4(1.0f, 0.6f, 1.0f, 1.0f);
         spr->renderOrder = 1;
         auto super = player->AddComponent<SuperComponent>();
-        auto debugHUD = player->AddComponent<DebugHud>();
 
         // child
         auto child = WorldManager::Instantiate();

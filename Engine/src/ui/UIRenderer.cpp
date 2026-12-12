@@ -14,6 +14,23 @@
 
 using namespace DTEngine;
 
+namespace
+{
+
+// glScissor works in framebuffer pixels with the origin at the bottom-left;
+// UI rects are top-left, Y down. Rounded outwards so edges are never cut
+void SetScissor(const Rect& rect, float windowHeight)
+{
+    int left   = (int)std::floor(rect.x);
+    int right  = (int)std::ceil(rect.x + rect.width);
+    int top    = (int)std::floor(rect.y);
+    int bottom = (int)std::ceil(rect.y + rect.height);
+
+    glScissor(left, (int)windowHeight - bottom, right - left, bottom - top);
+}
+
+}
+
 UIRenderer::~UIRenderer()
 {
     glDeleteVertexArrays(1, &vao);
@@ -24,8 +41,9 @@ UIRenderer::~UIRenderer()
 
 UIRenderer::UIRenderer()
 {
-    SystemRegistry::GetSystem<RenderingSystem>()->LoadInternalShader(
-        "shaders/ui.vert", "shaders/ui.frag", shader);
+    RenderingSystem* rendering = SystemRegistry::GetSystem<RenderingSystem>();
+    rendering->LoadInternalShader("shaders/ui.vert", "shaders/ui.frag", shader);
+    rendering->LoadInternalShader("shaders/ui.vert", "shaders/ui_solid.frag", solidShader);
 
     // White texture
     const unsigned char white[4] = { 255, 255, 255, 255 };
@@ -64,6 +82,11 @@ UIRenderer::UIRenderer()
 
 void UIRenderer::Render(const UIDrawList& drawList, const Vector2& windowSize)
 {
+    Draw(drawList, windowSize, *shader);
+}
+
+void UIRenderer::Draw(const UIDrawList& drawList, const Vector2& windowSize, Shader& drawShader)
+{
     if (drawList.IsEmpty())
         return;
 
@@ -71,8 +94,8 @@ void UIRenderer::Render(const UIDrawList& drawList, const Vector2& windowSize)
     const auto& indices = drawList.GetIndices();
 
     // Pixels with the origin at the top-left, Y down (bottom = height, top = 0)
-    shader->Bind();
-    shader->SetMat3("projection", Matrix3::Ortho(0.0f, windowSize.x, windowSize.y, 0.0f));
+    drawShader.Bind();
+    drawShader.SetMat3("projection", Matrix3::Ortho(0.0f, windowSize.x, windowSize.y, 0.0f));
 
     // Upload: glBufferData with new data also orphans last frame's storage
     glBindVertexArray(vao);
@@ -85,13 +108,7 @@ void UIRenderer::Render(const UIDrawList& drawList, const Vector2& windowSize)
 
     for (const UIDrawCmd& cmd : drawList.GetCommands())
     {
-        // Scissor is in framebuffer pixels with the origin at the bottom-left
-        const Rect& clip = cmd.clipRect;
-        int left   = (int)std::floor(clip.x);
-        int right  = (int)std::ceil(clip.x + clip.width);
-        int top    = (int)std::floor(clip.y);
-        int bottom = (int)std::ceil(clip.y + clip.height);
-        glScissor(left, (int)windowSize.y - bottom, right - left, bottom - top);
+        SetScissor(cmd.clipRect, windowSize.y);
 
         glBindTexture(GL_TEXTURE_2D, cmd.texId != 0 ? cmd.texId : whiteTexId);
         glDrawElements(GL_TRIANGLES, (GLsizei)cmd.indexCount, GL_UNSIGNED_INT,
@@ -103,5 +120,48 @@ void UIRenderer::Render(const UIDrawList& drawList, const Vector2& windowSize)
     glBindTexture(GL_TEXTURE_2D, 0);
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
-    shader->Unbind();
+    drawShader.Unbind();
+}
+
+void UIRenderer::StampSolid(const std::vector<Rect>& rects, const UIDrawList& sprites,
+                            const Vector2& windowSize)
+{
+    // Rects: a scissored clear fills each one with no geometry or shader.
+    // The clear color needs no restoring: every clear in the engine sets its own
+    if (!rects.empty()) {
+        glEnable(GL_SCISSOR_TEST);
+        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+
+        for (const Rect& rect : rects) {
+            SetScissor(rect, windowSize.y);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+
+        glDisable(GL_SCISSOR_TEST);
+    }
+
+    // Sprites: drawn with a shader that writes 1 on opaque pixels and
+    // discards the rest. Everything here only ever writes 1, so the order
+    // between rects and sprites doesn't matter
+    Draw(sprites, windowSize, *solidShader);
+}
+
+std::vector<std::uint8_t> UIRenderer::ReadAlpha(unsigned int texId, int width, int height)
+{
+    if (width <= 0 || height <= 0)
+        return {};
+
+    const std::size_t texelCount = (std::size_t)width * (std::size_t)height;
+
+    // RGBA rows are always 4-byte aligned, so the default GL_PACK_ALIGNMENT fits
+    std::vector<std::uint8_t> rgba(texelCount * 4);
+    glBindTexture(GL_TEXTURE_2D, texId);
+    glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    std::vector<std::uint8_t> alpha(texelCount);
+    for (std::size_t i = 0; i < texelCount; i++)
+        alpha[i] = rgba[i * 4 + 3];
+
+    return alpha;
 }

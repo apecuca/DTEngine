@@ -48,6 +48,9 @@ public:
     void PushClipRect(const Rect& rect);
     void PopClipRect();
 
+    // Area where drawing (and hit-testing) is visible right now
+    const Rect& GetCurrentClip() const { return clipStack.back(); }
+
     bool IsEmpty() const { return indices.empty(); }
 
     const std::vector<UIVertex>& GetVertices() const { return vertices; }
@@ -60,8 +63,6 @@ public:
 private:
     void AddQuad(unsigned int texId, const Rect& rect,
                  const Vector2& uvTopLeft, const Vector2& uvBottomRight, const Vector4& color);
-
-    const Rect& GetCurrentClip() const { return clipStack.back(); }
 
 private:
     std::vector<UIVertex> vertices;

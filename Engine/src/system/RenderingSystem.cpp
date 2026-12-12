@@ -206,6 +206,8 @@ void RenderingSystem::RenderCycle()
             return (a->renderOrder < b->renderOrder);
         });
 
+    UISystem* uiSystem = SystemRegistry::GetSystem<UISystem>();
+
     if (Camera::main != nullptr) {
         // Constant for the whole frame — built once and shared by both passes
         const Matrix3 viewMat = Camera::main->GetViewMatrix();
@@ -223,6 +225,12 @@ void RenderingSystem::RenderCycle()
         ClearPass(solidFBO, 1.0f, 0.0f, 0.0f, 1.0f);
     }
 
+    // UI SOLID STAMP (interactive UI catches the mouse instead of passing it through)
+    if (uiSystem != nullptr) {
+        glBindFramebuffer(GL_FRAMEBUFFER, solidFBO);
+        uiSystem->RenderSolid();
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
 
     // FINAL PASS
     window->Clear();
@@ -234,7 +242,6 @@ void RenderingSystem::RenderCycle()
     glDrawArrays(GL_TRIANGLES, 0, 6);
 
     // UI PASS (on top of the world, straight to the window, in pixels)
-    UISystem* uiSystem = SystemRegistry::GetSystem<UISystem>();
     if (uiSystem != nullptr)
         uiSystem->Render();
 

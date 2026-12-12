@@ -39,6 +39,28 @@ void GUI::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint)
 }
 
 //
+// WIDGETS
+//
+
+bool GUI::ButtonBehavior(const Rect& rect, std::string_view text, std::string_view id)
+{
+    if (UISystem* ui = GetUIForCall("GUI::Button"))
+        return ui->ButtonBehavior(rect, text, id);
+    return false;
+}
+
+//
+// QUERIES
+//
+
+bool GUI::IsPointerOverUI()
+{
+    // Not gated by the OnGUI phase: meant to be read from Update too
+    UISystem* ui = SystemRegistry::GetSystem<UISystem>();
+    return ui ? ui->IsPointerOverUI() : false;
+}
+
+//
 // ID STACK
 //
 

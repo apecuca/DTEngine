@@ -4,12 +4,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace DTEngine
 {
 
-// Stable identifier of an immediate-mode widget across frames
+// Stable identifier of an immediate-mode widget across frames.
+// 0 means "no widget"
 using GUIID = std::uint32_t;
 
 // Per-frame and cross-frame state of the immediate-mode GUI.
@@ -29,28 +31,59 @@ public:
     void PushID(int value);
     void PopID();
 
-    // ImGui conventions: "Play##menu" hashes the whole label but displays
-    // "Play"; "Play###menu" hashes only "###menu", so the visible text can
-    // change without changing the ID
-    GUIID GetID(std::string_view label) const;
+    // ID of 'key' (a widget's explicit id, or its text) in the current scope
+    GUIID GetID(std::string_view key) const;
 
     std::size_t GetIDStackSize() const { return idStack.size(); }
 
     // Drops entries above 'size' (restores a scope left unbalanced)
     void TruncateIDStack(std::size_t size);
 
+    // False if the ID was already used this frame (two widgets would share
+    // their state)
+    bool RegisterID(GUIID id);
+
+    //
+    // Interaction. "Hot" = under the mouse, "active" = being pressed.
+    // Hover is resolved one frame late: every widget under the mouse becomes
+    // the candidate in draw order, so the last drawn (topmost) one wins
+    //
+
+    void SetHoverCandidate(GUIID id) { hoverCandidate = id; }
+    bool IsHot(GUIID id) const { return id != 0 && id == hotIdLastFrame; }
+
+    GUIID GetActive() const { return activeId; }
+    void SetActive(GUIID id) { activeId = id; activeIdAlive = true; }
+    void ClearActive() { activeId = 0; }
+
+    // The active widget calls this each frame it is drawn; an active widget
+    // that stops being drawn is released at EndFrame
+    void KeepActiveAlive(GUIID id);
+
+    // Promotes the hover candidate and releases a dead active widget
+    void EndFrame();
+
+public:
+    // Hover candidate of elements that block the widgets under them
+    // without being widgets themselves (e.g. GUI::Box)
+    static constexpr GUIID BLOCKING_ID = 0xFFFFFFFFu;
+
 public:
     // FNV-1a, seeded so nested scopes produce different hashes
     static GUIID Hash(const void* data, std::size_t size, GUIID seed);
-
-    // Part of the label that is shown: everything before the first "##"
-    static std::string_view GetDisplayText(std::string_view label);
 
 private:
     GUIID GetSeed() const;
 
 private:
     std::vector<GUIID> idStack;
+
+    GUIID hotIdLastFrame = 0;
+    GUIID hoverCandidate = 0;
+    GUIID activeId = 0;
+    bool activeIdAlive = false;
+
+    std::unordered_set<GUIID> idsThisFrame;
 };
 
 }

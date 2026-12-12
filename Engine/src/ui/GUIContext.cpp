@@ -9,6 +9,36 @@ constexpr GUIID FNV_PRIME = 16777619u;
 void GUIContext::Reset()
 {
     idStack.clear();
+
+    hotIdLastFrame = 0;
+    hoverCandidate = 0;
+    activeId = 0;
+    activeIdAlive = false;
+    idsThisFrame.clear();
+}
+
+bool GUIContext::RegisterID(GUIID id)
+{
+    return idsThisFrame.insert(id).second;
+}
+
+void GUIContext::KeepActiveAlive(GUIID id)
+{
+    if (id == activeId)
+        activeIdAlive = true;
+}
+
+void GUIContext::EndFrame()
+{
+    hotIdLastFrame = hoverCandidate;
+    hoverCandidate = 0;
+
+    // Hidden or destroyed while pressed: nothing will ever release it
+    if (!activeIdAlive)
+        activeId = 0;
+    activeIdAlive = false;
+
+    idsThisFrame.clear();
 }
 
 void GUIContext::PushID(std::string_view str)
@@ -27,14 +57,9 @@ void GUIContext::PopID()
         idStack.pop_back();
 }
 
-GUIID GUIContext::GetID(std::string_view label) const
+GUIID GUIContext::GetID(std::string_view key) const
 {
-    // "###" overrides the label: only the part from it onwards is hashed
-    std::size_t overridePos = label.find("###");
-    if (overridePos != std::string_view::npos)
-        label = label.substr(overridePos);
-
-    return Hash(label.data(), label.size(), GetSeed());
+    return Hash(key.data(), key.size(), GetSeed());
 }
 
 void GUIContext::TruncateIDStack(std::size_t size)
@@ -54,15 +79,6 @@ GUIID GUIContext::Hash(const void* data, std::size_t size, GUIID seed)
     }
 
     return hash;
-}
-
-std::string_view GUIContext::GetDisplayText(std::string_view label)
-{
-    std::size_t hiddenPos = label.find("##");
-    if (hiddenPos == std::string_view::npos)
-        return label;
-
-    return label.substr(0, hiddenPos);
 }
 
 GUIID GUIContext::GetSeed() const

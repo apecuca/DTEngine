@@ -19,6 +19,12 @@ struct GUIStyle
 struct GUISkin
 {
     GUIStyle box;
+
+    GUIStyle button {
+        { 0.22f, 0.22f, 0.26f, 0.95f },     // normal
+        { 0.30f, 0.30f, 0.36f, 0.95f },     // hover
+        { 0.14f, 0.14f, 0.17f, 1.00f }      // active (pressed)
+    };
 };
 
 }
