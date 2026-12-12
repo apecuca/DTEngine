@@ -2,6 +2,7 @@
 #define DTENGINE_INTERNALWORKS_H
 
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <typeindex>
 
