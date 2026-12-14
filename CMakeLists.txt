@@ -39,4 +39,5 @@ target_link_libraries(${EXECUTABLE_NAME}
         DTEngine
 )
 
-add_dependencies(${EXECUTABLE_NAME} copy_resources)
+# Copies Engine/resources and Game/Assets next to the executable
+dtengine_setup_target(${EXECUTABLE_NAME} ASSETS Game/Assets)

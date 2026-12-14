@@ -24,11 +24,11 @@ Engine::~Engine()
     //
 }
 
-Engine::Engine(const std::string& assetsPath, const std::string& resourcesPath)
+Engine::Engine(const std::string& assetsPath)
 {
     // Internal stuff
     systemRegistry = std::make_unique<SystemRegistry>();
-    if (!systemRegistry->InitWorks(assetsPath, resourcesPath))
+    if (!systemRegistry->InitWorks(assetsPath, "resources"))
         throw std::runtime_error("Failed to initialize internal systems");
 
     running = true;

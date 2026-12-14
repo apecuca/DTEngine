@@ -9,7 +9,7 @@ int main(int, char**){
     std::cout << "Hello, from DTEngine!\n";
     
     try {
-        DTEngine::Engine engine("../../Game/Assets", "resources");
+        DTEngine::Engine engine("assets");
         Game game;
         engine.Run();
     } catch (const std::string& e) {

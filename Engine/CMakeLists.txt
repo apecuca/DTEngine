@@ -115,13 +115,7 @@ target_link_libraries(${ENGINE_NAME}
         glfw
 )
 
-# ---- resources ----
+# ---- consumer helpers ----
 
-set(RESOURCES_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/resources")
-set(RESOURCES_DEST "$<TARGET_FILE_DIR:${EXECUTABLE_NAME}>/resources")
-
-add_custom_target(copy_resources ALL
-    COMMAND ${CMAKE_COMMAND} -E remove_directory ${RESOURCES_DEST}
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${RESOURCES_SOURCE} ${RESOURCES_DEST}
-    COMMENT "Refreshing resources folder"
-)
+# Defines dtengine_setup_target(<target> [ASSETS <dir>]) for the consumer
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/DTEngine.cmake")
