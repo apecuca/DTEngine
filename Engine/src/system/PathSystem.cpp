@@ -6,8 +6,55 @@
 #include <stdexcept>
 #include <sstream>
 #include <algorithm>
+#include <filesystem>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 using namespace DTEngine;
+
+namespace
+{
+
+// Directory containing the running executable. Falls back to the working
+// directory if it can't be determined
+std::filesystem::path GetExecutableDir()
+{
+    std::filesystem::path exePath;
+
+#ifdef _WIN32
+    // GetModuleFileNameW truncates silently; grow the buffer until it fits
+    std::wstring buffer(MAX_PATH, L'\0');
+    for (;;)
+    {
+        DWORD len = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (len == 0)
+            break;
+
+        if (len < buffer.size())
+        {
+            buffer.resize(len);
+            exePath = buffer;
+            break;
+        }
+
+        buffer.resize(buffer.size() * 2);
+    }
+#else
+    std::error_code ec;
+    exePath = std::filesystem::read_symlink("/proc/self/exe", ec);
+    if (ec)
+        exePath.clear();
+#endif
+
+    if (exePath.empty())
+        return std::filesystem::current_path();
+
+    return exePath.parent_path();
+}
+
+}
 
 //
 // IMAGE DATA
@@ -76,9 +123,18 @@ bool PathSystem::Init()
     return true;
 }
 
+std::string PathSystem::ResolvePath(const std::string& path)
+{
+    std::filesystem::path p(path);
+    if (p.is_absolute())
+        return path;
+
+    return (GetExecutableDir() / p).lexically_normal().generic_string();
+}
+
 void PathSystem::SetAssetsPath(const std::string& path)
 {
-    assetsPath = path;
+    assetsPath = ResolvePath(path);
     if (assetsPath.back() != '/')
         assetsPath += "/";
 }
@@ -90,7 +146,7 @@ std::string PathSystem::GetAssetsPath() const
 
 void PathSystem::SetResourcesPath(const std::string& path)
 {
-    resourcesPath = path;
+    resourcesPath = ResolvePath(path);
     if (resourcesPath.back() != '/')
         resourcesPath += "/";
 }

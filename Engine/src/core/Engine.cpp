@@ -24,11 +24,12 @@ Engine::~Engine()
     //
 }
 
-Engine::Engine(const std::string& assetsPath)
+Engine::Engine()
 {
-    // Internal stuff
+    // Internal stuff. Folder names are relative to the executable's dir and
+    // must match the destinations of dtengine_setup_target (Engine/cmake/DTEngine.cmake)
     systemRegistry = std::make_unique<SystemRegistry>();
-    if (!systemRegistry->InitWorks(assetsPath, "resources"))
+    if (!systemRegistry->InitWorks("assets", "resources"))
         throw std::runtime_error("Failed to initialize internal systems");
 
     running = true;

@@ -14,7 +14,7 @@ class SystemRegistry;
 class Engine
 {
 public:
-    Engine(const std::string& assetsFolderName);
+    Engine();
     ~Engine();
 
 public:

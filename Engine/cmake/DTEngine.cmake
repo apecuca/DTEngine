@@ -6,6 +6,7 @@
 # folder) next to <target>'s output file, as resources/ and assets/.
 # Runs on every build so edited shaders/images are refreshed without a relink.
 # A relative ASSETS path is resolved against the caller's CMakeLists directory.
+# The destination names (resources/, assets/) are the ones Engine.cpp expects.
 function(dtengine_setup_target target)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "" "ASSETS" "")
 

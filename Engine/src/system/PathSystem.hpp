@@ -55,6 +55,11 @@ protected:
     bool Init() override;
 
 private:
+    // Relative paths are resolved against the executable's directory, not the
+    // working directory, so the game finds its files wherever it's launched from
+    static std::string ResolvePath(const std::string& path);
+
+private:
     std::string assetsPath;
     std::string resourcesPath;
 
