@@ -1,14 +1,18 @@
 #ifndef DTENGINE_UIDRAWLIST_H
 #define DTENGINE_UIDRAWLIST_H
 
+#include <DTEngine/GUIStyle.hpp>
 #include <DTEngine/Utils.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace DTEngine
 {
+
+class Font;
 
 // One vertex of the UI mesh, in window pixels (top-left origin, Y down)
 struct UIVertex
@@ -43,6 +47,12 @@ public:
     // top-left and bottom-right corners
     void AddImage(unsigned int texId, const Rect& rect,
                   const Vector2& uvTopLeft, const Vector2& uvBottomRight, const Vector4& color);
+
+    // UTF-8 text placed inside rect by anchor; '\n' starts a new line, each
+    // line aligned on its own. Text larger than the rect overflows it (only
+    // the current clip cuts it). Characters the font lacks are skipped
+    void AddText(const Font& font, const Rect& rect, std::string_view text,
+                 const Vector4& color, TextAnchor anchor);
 
     // Clip rects nest: each new one is intersected with the current one
     void PushClipRect(const Rect& rect);

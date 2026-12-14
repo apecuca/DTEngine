@@ -21,6 +21,7 @@ namespace DTEngine
 {
 
 class Component;
+class Font;
 class UIRenderer;
 
 // Immediate-mode GUI. Each frame: BeginFrame, every enabled component's
@@ -59,7 +60,10 @@ public:
     // Elements
     //
 
-    void Box(const Rect& rect);
+    void Box(const Rect& rect, std::string_view text);
+
+    // Text only: no background, not solid, doesn't block hover
+    void Label(const Rect& rect, std::string_view text);
 
     // Also catches the mouse, but only on the opaque pixels of its texture
     // (texel alpha > SOLID_ALPHA_THRESHOLD); the tint's alpha doesn't count
@@ -73,6 +77,9 @@ public:
 
     // Mouse over any interactive UI rect of the last GUI frame
     bool IsPointerOverUI() const;
+
+    // Text size plus the style's padding on every side
+    Vector2 CalcSize(std::string_view text, const GUIStyle& style);
 
 protected:
     bool Init() override;
@@ -96,6 +103,14 @@ private:
 
     // Makes the window catch the mouse over the rect (clipped)
     void AddSolidRect(const Rect& rect);
+
+    // Draws text inside the rect shrunk by the style's padding, placed by the
+    // style's alignment, in its font and text color
+    void DrawStyledText(const Rect& rect, std::string_view text, const GUIStyle& style);
+
+    // The style's font, or the default font (0) when its index is invalid
+    // (warned once per index)
+    const Font& ResolveFont(int fontIndex);
 
     // A sprite drawn this frame, kept for hit-testing its opaque pixels
     struct SolidSprite

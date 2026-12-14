@@ -126,6 +126,24 @@ std::string PathSystem::GetFileContents(const std::string& path) const
     return content;
 }
 
+std::vector<unsigned char> PathSystem::GetBinaryContents(const std::string& path) const
+{
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    if (!file)
+        throw std::runtime_error("File read err: could not open " + path);
+
+    std::streamsize size = file.tellg();
+    if (size < 0)
+        throw std::runtime_error("File read err: could not size " + path);
+
+    std::vector<unsigned char> bytes(static_cast<std::size_t>(size));
+    file.seekg(0, std::ios::beg);
+    if (size > 0 && !file.read(reinterpret_cast<char*>(bytes.data()), size))
+        throw std::runtime_error("File read err: could not read " + path);
+
+    return bytes;
+}
+
 ImageData PathSystem::GetImageContent(const std::string& path) const
 {
     stbi_set_flip_vertically_on_load(true);

@@ -13,6 +13,10 @@ set(CMAKE_CXX_STANDARD			20)
 set(CMAKE_CXX_STANDARD_REQUIRED	ON)
 set(CMAKE_CXX_EXTENSIONS		OFF)
 
+# Sources and string literals are UTF-8 (the GUI decodes text as UTF-8);
+# without this MSVC uses the system codepage for both
+add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
 # Engine directory
 add_subdirectory(Engine)
 

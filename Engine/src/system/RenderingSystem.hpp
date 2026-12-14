@@ -14,6 +14,7 @@ class Window;
 class Shader;
 class Sprite;
 class SpriteRenderer;
+class Font;
 
 class RenderingSystem : public InternalSystem
 {
@@ -41,6 +42,12 @@ public:
     int LoadSprite(const std::string& file, float pixelsPerUnit);
     void LoadInternalSprite(const std::string& file, float pixelsPerUnit);
 
+    // GUI fonts, rasterized at sizePx. Index 0 is the engine's default font
+    Font& GetFont(int fontIndex);
+    bool IsValidFontIndex(int fontIndex) const;
+    int LoadFont(const std::string& file, float sizePx);
+    void LoadInternalFont(const std::string& file, float sizePx);
+
     void SetAnimationFramerate(int framerate);
     int GetAnimationFramerate() const;
     float GetFramesInTimeInterval(float time) const;
@@ -65,6 +72,7 @@ private:
 
     std::vector<std::unique_ptr<Shader>> loadedShaders;
     std::vector<std::unique_ptr<Sprite>> loadedSprites;
+    std::vector<std::unique_ptr<Font>> loadedFonts;
 
     std::vector<SpriteRenderer*> renderers;
 

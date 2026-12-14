@@ -56,6 +56,35 @@ public:
         // clicks, the right half (under the invisible grid) doesn't
         GUI::Button({ 20, 420, 140, 40 }, "I", [] { std::cout << "[DebugHud] I\n"; });
         GUI::DrawSprite({ 90, 420, 140, 40 }, 1, Vector4(1, 1, 1, 0));
+
+        // ---- Phase 3 ----
+        // Accents and a line break, in the default font (label: upper left, not solid)
+        GUI::Label({ 20, 480, 400, 60 }, "Ação: ãçé ÁÉ\nSegunda linha");
+
+        // Box text sits at the top center (box style)
+        GUI::Box({ 440, 420, 200, 80 }, "Painel");
+
+        // CalcSize: a box exactly fitting its text plus the 6 px padding
+        Vector2 size = GUI::CalcSize("Tamanho exato", GUI::GetSkin().box);
+        GUI::Box({ 660, 420, size.x, size.y }, "Tamanho exato");
+
+        // Alignment: the skin is read at call time, so changing it between
+        // calls styles just the next element (restored afterwards)
+        GUIStyle& label = GUI::GetSkin().label;
+        const GUIStyle savedLabel = label;
+        const TextAnchor anchors[] = { TextAnchor::UpperLeft, TextAnchor::MiddleCenter, TextAnchor::LowerRight };
+        const char* names[] = { "UpperLeft", "MiddleCenter", "LowerRight" };
+        for (int i = 0; i < 3; i++) {
+            Rect cell { 20.0f + i * 200.0f, 560, 180, 80 };
+            GUI::Box(cell);
+            label.alignment = anchors[i];
+            GUI::Label(cell, names[i]);
+        }
+
+        // Invalid font: warns once and falls back to the default font
+        label.font = 99;
+        GUI::Label({ 20, 660, 400, 30 }, "Fonte 99 (aviso único)");
+        label = savedLabel;
     }
 
     // IsPointerOverUI in Update (before OnGUI), logging only when it changes

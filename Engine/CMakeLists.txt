@@ -23,9 +23,11 @@ set(ENGINE_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/PoolSystem.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/UISystem.hpp
 
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/Font.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUIContext.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIDrawList.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIRenderer.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/Utf8.hpp
 )
 
 set(ENGINE_SOURCES
@@ -41,6 +43,7 @@ set(ENGINE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Transform.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/external/stb_image.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/external/stb_truetype.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/rendering/RenderingManager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/rendering/Shader.cpp
@@ -65,6 +68,7 @@ set(ENGINE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/PoolSystem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/UISystem.cpp
 
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/Font.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUI.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUIContext.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIDrawList.cpp
@@ -90,6 +94,15 @@ target_include_directories(Engine
     PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
         "${CMAKE_CURRENT_SOURCE_DIR}/include/DTEngine"
+)
+
+# ---- definitions ----
+
+# <windows.h> (included by InputSystem.hpp) defines min/max macros that
+# break std::min/std::max in every file that includes it
+target_compile_definitions(Engine
+    PRIVATE
+        NOMINMAX
 )
 
 # ---- linking ----

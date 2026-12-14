@@ -10,6 +10,7 @@
 #include "system/SystemRegistry.hpp"
 #include "system/PathSystem.hpp"
 #include "system/UISystem.hpp"
+#include "ui/Font.hpp"
 
 #include <glad/glad.h>
 #include "GLFW/glfw3.h"
@@ -44,6 +45,7 @@ bool RenderingSystem::Init()
     LoadInternalShader("shaders/defaultSprite.vert", "shaders/defaultSprite.frag");
     LoadInternalSprite("images/square.png", 32.0f);
     LoadInternalSprite("images/grid.png", 128.0f);
+    LoadInternalFont("fonts/NotoSans-Regular.ttf", 18.0f);     // font 0: the GUI default
 
     return true;
 }
@@ -376,6 +378,37 @@ Sprite& RenderingSystem::GetSprite(int spriteIndex)
         throw std::runtime_error("Sprite index out of bounds: " + std::to_string(spriteIndex));
 
     return *(loadedSprites[spriteIndex].get());
+}
+
+int RenderingSystem::LoadFont(const std::string& path, float sizePx)
+{
+    PathSystem* pathSystem = SystemRegistry::GetSystem<PathSystem>();
+    std::string assetsPath = pathSystem->GetAssetsPath();
+
+    loadedFonts.push_back(std::make_unique<Font>(pathSystem->GetBinaryContents(assetsPath + path), sizePx));
+
+    return (loadedFonts.size() - 1);
+}
+
+void RenderingSystem::LoadInternalFont(const std::string& path, float sizePx)
+{
+    PathSystem* pathSystem = SystemRegistry::GetSystem<PathSystem>();
+    std::string resourcesPath = pathSystem->GetResourcesPath();
+
+    loadedFonts.push_back(std::make_unique<Font>(pathSystem->GetBinaryContents(resourcesPath + path), sizePx));
+}
+
+bool RenderingSystem::IsValidFontIndex(int fontIndex) const
+{
+    return fontIndex >= 0 && (size_t)fontIndex < loadedFonts.size();
+}
+
+Font& RenderingSystem::GetFont(int fontIndex)
+{
+    if (!IsValidFontIndex(fontIndex))
+        throw std::runtime_error("Font index out of bounds: " + std::to_string(fontIndex));
+
+    return *(loadedFonts[fontIndex].get());
 }
 
 void RenderingSystem::SetAnimationFramerate(int framerate)

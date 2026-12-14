@@ -26,3 +26,8 @@ int RenderingManager::LoadSprite(const std::string& file, float pixelsPerUnit)
 {
     return SystemRegistry::GetSystem<RenderingSystem>()->LoadSprite(file, pixelsPerUnit);
 }
+
+int RenderingManager::LoadFont(const std::string& file, float sizePx)
+{
+    return SystemRegistry::GetSystem<RenderingSystem>()->LoadFont(file, sizePx);
+}

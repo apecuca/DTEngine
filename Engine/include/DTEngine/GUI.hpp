@@ -25,9 +25,14 @@ public:
     // Elements, drawn in call order (later calls on top)
     //
 
-    // Filled background, colored by GetSkin().box. Catches the mouse: widgets
-    // drawn before it and under it can't be clicked through it
-    static void Box(const Rect& rect);
+    // Filled background, colored by GetSkin().box, with optional text placed
+    // by the box style. Catches the mouse: widgets drawn before it and under
+    // it can't be clicked through it
+    static void Box(const Rect& rect, std::string_view text = {});
+
+    // Text only, styled by GetSkin().label. Doesn't catch the mouse: clicks on
+    // it reach whatever is under it. UTF-8; '\n' starts a new line
+    static void Label(const Rect& rect, std::string_view text);
 
     // Sprite (index from RenderingManager::LoadSprite) stretched over the
     // rect, multiplied by tint. Catches the mouse like a Box, but only on the
@@ -41,7 +46,7 @@ public:
     // Widgets
     //
 
-    // Clickable button, colored by GetSkin().button. onClick runs right here,
+    // Clickable button showing text, styled by GetSkin().button. onClick runs right here,
     // inside this call, on the frame a click completes (pressed and released
     // over the button), exactly where the body of an `if` would run:
     //     GUI::Button({ 20, 60, 120, 40 }, "Heal", [&] { hp += 10; });
@@ -71,6 +76,12 @@ public:
     // the last GUI frame. Valid anywhere, e.g. in Update to ignore world
     // clicks that landed on the UI
     static bool IsPointerOverUI();
+
+    // Size a rect needs to fit text drawn with style: the text's size plus
+    // the style's padding on every side. Valid anywhere, e.g. to lay out
+    // widgets before drawing them:
+    //     Vector2 size = GUI::CalcSize("Play", GUI::GetSkin().button);
+    static Vector2 CalcSize(std::string_view text, const GUIStyle& style);
 
     //
     // IDs

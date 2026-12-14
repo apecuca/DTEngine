@@ -24,6 +24,11 @@ public:
     static Sprite& GetSprite(int spriteIndex);
     static int LoadSprite(const std::string& file, float pixelsPerUnit);
 
+    // Loads a TrueType font (.ttf, from the assets folder) for the GUI,
+    // rasterized at sizePx pixels tall. Returns its index, for GUIStyle::font.
+    // Index 0 is the engine's default font
+    static int LoadFont(const std::string& file, float sizePx);
+
 private:
     ~RenderingManager() = default;
     RenderingManager() = default;

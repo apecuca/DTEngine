@@ -1,5 +1,6 @@
 #include "system/UISystem.hpp"
 
+#include "ui/Font.hpp"
 #include "ui/UIRenderer.hpp"
 #include "system/SystemRegistry.hpp"
 #include "system/RenderingSystem.hpp"
@@ -166,7 +167,7 @@ void UISystem::EndComponentScope()
 // ELEMENTS
 //
 
-void UISystem::Box(const Rect& rect)
+void UISystem::Box(const Rect& rect, std::string_view text)
 {
     // A box on top of a widget hides it from the mouse, like it hides it
     // from the eye; panels drawn before their widgets don't get in the way
@@ -174,7 +175,14 @@ void UISystem::Box(const Rect& rect)
         context.SetHoverCandidate(GUIContext::BLOCKING_ID);
 
     drawList.AddRectFilled(rect, skin.box.normal);
+    DrawStyledText(rect, text, skin.box);
     AddSolidRect(rect);
+}
+
+void UISystem::Label(const Rect& rect, std::string_view text)
+{
+    // Pure decoration: text floating over the desktop must not eat clicks
+    DrawStyledText(rect, text, skin.label);
 }
 
 void UISystem::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint)
@@ -246,6 +254,7 @@ bool UISystem::ButtonBehavior(const Rect& rect, std::string_view text, std::stri
     const Vector4& color = (held && hovered) ? style.active : hovered ? style.hover : style.normal;
 
     drawList.AddRectFilled(rect, color);
+    DrawStyledText(rect, text, style);
     AddSolidRect(rect);
 
     return pressed;
@@ -281,6 +290,42 @@ void UISystem::AddSolidRect(const Rect& rect)
     Rect visible = drawList.GetCurrentClip().Intersect(rect);
     if (visible.width > 0.0f && visible.height > 0.0f)
         solidRects.push_back(visible);
+}
+
+void UISystem::DrawStyledText(const Rect& rect, std::string_view text, const GUIStyle& style)
+{
+    if (text.empty())
+        return;
+
+    // Padding on every side; a rect smaller than the padding leaves no room
+    // (the text still overflows from its anchor point)
+    Rect inner {
+        rect.x + style.padding,
+        rect.y + style.padding,
+        std::max(0.0f, rect.width - 2.0f * style.padding),
+        std::max(0.0f, rect.height - 2.0f * style.padding)
+    };
+
+    drawList.AddText(ResolveFont(style.font), inner, text, style.textColor, style.alignment);
+}
+
+const Font& UISystem::ResolveFont(int fontIndex)
+{
+    RenderingSystem* rendering = SystemRegistry::GetSystem<RenderingSystem>();
+    if (rendering->IsValidFontIndex(fontIndex))
+        return rendering->GetFont(fontIndex);
+
+    if (WarnOnce("GUI::InvalidFont:" + std::to_string(fontIndex))) {
+        std::cerr << "[GUI] Invalid font index " << fontIndex
+                  << " in a GUIStyle; using the default font (0)\n";
+    }
+    return rendering->GetFont(0);
+}
+
+Vector2 UISystem::CalcSize(std::string_view text, const GUIStyle& style)
+{
+    Vector2 size = ResolveFont(style.font).CalcTextSize(text);
+    return Vector2(size.x + 2.0f * style.padding, size.y + 2.0f * style.padding);
 }
 
 const UISystem::AlphaMask& UISystem::GetAlphaMask(int spriteIndex)

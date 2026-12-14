@@ -26,10 +26,16 @@ UISystem* GetUIForCall(const char* caller)
 // ELEMENTS
 //
 
-void GUI::Box(const Rect& rect)
+void GUI::Box(const Rect& rect, std::string_view text)
 {
     if (UISystem* ui = GetUIForCall("GUI::Box"))
-        ui->Box(rect);
+        ui->Box(rect, text);
+}
+
+void GUI::Label(const Rect& rect, std::string_view text)
+{
+    if (UISystem* ui = GetUIForCall("GUI::Label"))
+        ui->Label(rect, text);
 }
 
 void GUI::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint)
@@ -58,6 +64,13 @@ bool GUI::IsPointerOverUI()
     // Not gated by the OnGUI phase: meant to be read from Update too
     UISystem* ui = SystemRegistry::GetSystem<UISystem>();
     return ui ? ui->IsPointerOverUI() : false;
+}
+
+Vector2 GUI::CalcSize(std::string_view text, const GUIStyle& style)
+{
+    // Not gated by the OnGUI phase: a pure measurement, useful for layout anywhere
+    UISystem* ui = SystemRegistry::GetSystem<UISystem>();
+    return ui ? ui->CalcSize(text, style) : Vector2(0.0f, 0.0f);
 }
 
 //
