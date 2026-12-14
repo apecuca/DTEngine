@@ -36,7 +36,7 @@ add_executable(${EXECUTABLE_NAME} ${GAME_SOURCES})
 # Link libraries
 target_link_libraries(${EXECUTABLE_NAME} 
     PRIVATE
-        Engine
+        DTEngine
 )
 
 add_dependencies(${EXECUTABLE_NAME} copy_resources)
