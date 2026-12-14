@@ -4,6 +4,8 @@
 
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GUI.hpp>
+#include <DTEngine/InputManager.hpp>
+#include <DTEngine/WorldManager.hpp>
 
 #include <iostream>
 #include <string>
@@ -94,6 +96,13 @@ public:
             //std::cout << "[DebugHud] IsPointerOverUI: " << (over ? "true" : "false") << "\n";
             wasOverUI = over;
         }
+
+
+        if (InputManager::GetKeyDown(DTK_ALPHA1))
+            WorldManager::LoadWorld("First");
+
+        if (InputManager::GetKeyDown(DTK_ALPHA2))
+            WorldManager::LoadWorld(1);
     }
 
 private:
