@@ -333,7 +333,7 @@ bool operator!= (const Vector4& lhs, const Vector4& rhs);
 
 // Axis-aligned rectangle. In UI space it is in window pixels with the
 // origin at the top-left and Y growing downwards; (x, y) is the top-left corner.
-// Aggregate on purpose, so it can be written inline: GUI::Box({ 10, 10, 200, 40 })
+// Aggregate on purpose, so it can be written inline: GUI::Image({ 10, 10, 200, 40 })
 struct Rect
 {
 public:

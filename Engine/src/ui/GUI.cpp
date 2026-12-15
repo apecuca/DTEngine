@@ -26,22 +26,28 @@ UISystem* GetUIForCall(const char* caller)
 // ELEMENTS
 //
 
-void GUI::Box(const Rect& rect, std::string_view text)
+void GUI::Image(const Rect& rect, int spriteIndex, const Vector4& tint)
 {
-    if (UISystem* ui = GetUIForCall("GUI::Box"))
-        ui->Box(rect, text);
+    if (UISystem* ui = GetUIForCall("GUI::Image"))
+        ui->Image(rect, spriteIndex, tint);
+}
+
+void GUI::Image(const Rect& rect, const Vector4& tint)
+{
+    if (UISystem* ui = GetUIForCall("GUI::Image"))
+        ui->Image(rect, UISystem::DEFAULT_SPRITE, tint);
 }
 
 void GUI::Label(const Rect& rect, std::string_view text)
 {
     if (UISystem* ui = GetUIForCall("GUI::Label"))
-        ui->Label(rect, text);
+        ui->Label(rect, text, ui->GetSkin().label);
 }
 
-void GUI::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint)
+void GUI::Label(const Rect& rect, std::string_view text, const GUIStyle& style)
 {
-    if (UISystem* ui = GetUIForCall("GUI::DrawSprite"))
-        ui->DrawSprite(rect, spriteIndex, tint);
+    if (UISystem* ui = GetUIForCall("GUI::Label"))
+        ui->Label(rect, text, style);
 }
 
 //
@@ -51,8 +57,105 @@ void GUI::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint)
 bool GUI::ButtonBehavior(const Rect& rect, std::string_view text, std::string_view id)
 {
     if (UISystem* ui = GetUIForCall("GUI::Button"))
-        return ui->ButtonBehavior(rect, text, id);
+        return ui->ButtonBehavior(rect, text, id, ui->GetSkin().button);
     return false;
+}
+
+bool GUI::ButtonBehavior(const Rect& rect, std::string_view text, std::string_view id,
+                         const GUIStyle& style)
+{
+    if (UISystem* ui = GetUIForCall("GUI::Button"))
+        return ui->ButtonBehavior(rect, text, id, style);
+    return false;
+}
+
+bool GUI::Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id)
+{
+    if (UISystem* ui = GetUIForCall("GUI::Toggle"))
+        return ui->Toggle(rect, value, text, id, ui->GetSkin().toggle);
+    return value;
+}
+
+bool GUI::Toggle(const Rect& rect, bool value, std::string_view text, const GUIStyle& style)
+{
+    return Toggle(rect, value, text, std::string_view{}, style);
+}
+
+bool GUI::Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id,
+                 const GUIStyle& style)
+{
+    if (UISystem* ui = GetUIForCall("GUI::Toggle"))
+        return ui->Toggle(rect, value, text, id, style);
+    return value;
+}
+
+float GUI::HorizontalSlider(const Rect& rect, float value, float min, float max, std::string_view id)
+{
+    if (UISystem* ui = GetUIForCall("GUI::HorizontalSlider")) {
+        GUISkin& skin = ui->GetSkin();
+        return ui->HorizontalSlider(rect, value, min, max, id, skin.slider, skin.sliderThumb);
+    }
+    return value;
+}
+
+float GUI::HorizontalSlider(const Rect& rect, float value, float min, float max,
+                            const GUIStyle& slider, const GUIStyle& thumb)
+{
+    return HorizontalSlider(rect, value, min, max, std::string_view{}, slider, thumb);
+}
+
+float GUI::HorizontalSlider(const Rect& rect, float value, float min, float max,
+                            std::string_view id, const GUIStyle& slider, const GUIStyle& thumb)
+{
+    if (UISystem* ui = GetUIForCall("GUI::HorizontalSlider"))
+        return ui->HorizontalSlider(rect, value, min, max, id, slider, thumb);
+    return value;
+}
+
+//
+// GROUPS
+//
+
+void GUI::BeginGroup(const Rect& rect)
+{
+    if (UISystem* ui = GetUIForCall("GUI::BeginGroup"))
+        ui->BeginGroup(rect);
+}
+
+void GUI::EndGroup()
+{
+    if (UISystem* ui = GetUIForCall("GUI::EndGroup"))
+        ui->EndGroup();
+}
+
+//
+// STATE
+//
+
+void GUI::SetColor(const Vector4& color)
+{
+    // Reset for every OnGUI, so setting it anywhere else would do nothing
+    if (UISystem* ui = GetUIForCall("GUI::SetColor"))
+        ui->SetColor(color);
+}
+
+Vector4 GUI::GetColor()
+{
+    // Not gated: outside OnGUI it reads the default
+    UISystem* ui = SystemRegistry::GetSystem<UISystem>();
+    return ui ? ui->GetColor() : Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+}
+
+void GUI::SetEnabled(bool enabled)
+{
+    if (UISystem* ui = GetUIForCall("GUI::SetEnabled"))
+        ui->SetEnabled(enabled);
+}
+
+bool GUI::IsEnabled()
+{
+    UISystem* ui = SystemRegistry::GetSystem<UISystem>();
+    return ui ? ui->IsEnabled() : true;
 }
 
 //
@@ -71,6 +174,20 @@ Vector2 GUI::CalcSize(std::string_view text, const GUIStyle& style)
     // Not gated by the OnGUI phase: a pure measurement, useful for layout anywhere
     UISystem* ui = SystemRegistry::GetSystem<UISystem>();
     return ui ? ui->CalcSize(text, style) : Vector2(0.0f, 0.0f);
+}
+
+bool GUI::IsItemHovered()
+{
+    if (UISystem* ui = GetUIForCall("GUI::IsItemHovered"))
+        return ui->IsItemHovered();
+    return false;
+}
+
+bool GUI::IsItemHovered(std::string_view id)
+{
+    if (UISystem* ui = GetUIForCall("GUI::IsItemHovered"))
+        return ui->IsItemHovered(id);
+    return false;
 }
 
 //

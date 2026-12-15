@@ -5,7 +5,10 @@
 // Immediate-mode GUI, in the spirit of Unity's legacy OnGUI and Dear ImGui.
 // Only valid inside Component::OnGUI(); calls made anywhere else are
 // ignored (with a one-time warning per function).
-// Rects are in window pixels: origin at the top-left corner, Y down
+// Rects are in window pixels: origin at the top-left corner, Y down. Inside
+// a BeginGroup they are relative to the group's top-left corner instead.
+// Label and every widget have an overload taking the GUIStyle to use instead
+// of the skin's; it always comes last (before a Button's onClick)
 //
 
 #include <DTEngine/GUIStyle.hpp>
@@ -25,22 +28,27 @@ public:
     // Elements, drawn in call order (later calls on top)
     //
 
-    // Filled background, colored by GetSkin().box, with optional text placed
-    // by the box style. Catches the mouse: widgets drawn before it and under
-    // it can't be clicked through it
-    static void Box(const Rect& rect, std::string_view text = {});
+    // Sprite (index from RenderingManager::LoadSprite) stretched over the
+    // rect, multiplied by tint. Catches the mouse on the opaque pixels of its
+    // texture (alpha > 0.5): widgets drawn before it and under those pixels
+    // can't be clicked through it, while clicks on transparent pixels reach
+    // the widgets under it, or the desktop. The tint's alpha doesn't count,
+    // so an invisible image (tint alpha 0) still blocks in its shape
+    static void Image(const Rect& rect, int spriteIndex,
+                      const Vector4& tint = Vector4(1.0f, 1.0f, 1.0f, 1.0f));
+
+    // Without a sprite: the engine's default sprite (index 0, a white square),
+    // so a plain rect in the tint's color that blocks the mouse in the whole
+    // rect. Like Unity's Image with no sprite. For a panel with text, draw a
+    // Label over it:
+    //     GUI::Image({ 20, 20, 200, 80 }, Vector4(0.1f, 0.1f, 0.12f, 0.85f));
+    //     GUI::Label({ 20, 20, 200, 80 }, "Painel");
+    static void Image(const Rect& rect, const Vector4& tint = Vector4(1.0f, 1.0f, 1.0f, 1.0f));
 
     // Text only, styled by GetSkin().label. Doesn't catch the mouse: clicks on
     // it reach whatever is under it. UTF-8; '\n' starts a new line
     static void Label(const Rect& rect, std::string_view text);
-
-    // Sprite (index from RenderingManager::LoadSprite) stretched over the
-    // rect, multiplied by tint. Catches the mouse like a Box, but only on the
-    // opaque pixels of its texture (alpha > 0.5): clicks on transparent pixels
-    // reach the widgets under it, or the desktop. The tint's alpha doesn't
-    // count, so an invisible sprite (tint alpha 0) still blocks in its shape
-    static void DrawSprite(const Rect& rect, int spriteIndex,
-                           const Vector4& tint = Vector4(1.0f, 1.0f, 1.0f, 1.0f));
+    static void Label(const Rect& rect, std::string_view text, const GUIStyle& style);
 
     //
     // Widgets
@@ -54,7 +62,8 @@ public:
     template <std::invocable OnClick>
     static void Button(const Rect& rect, std::string_view text, OnClick&& onClick)
     {
-        Button(rect, text, {}, std::forward<OnClick>(onClick));
+        // Not {}: it would be ambiguous between an id and a style
+        Button(rect, text, std::string_view{}, std::forward<OnClick>(onClick));
     }
 
     // Same, with an explicit ID that replaces text as the identifier: for
@@ -68,11 +77,77 @@ public:
             std::forward<OnClick>(onClick)();
     }
 
+    template <std::invocable OnClick>
+    static void Button(const Rect& rect, std::string_view text, const GUIStyle& style,
+                       OnClick&& onClick)
+    {
+        Button(rect, text, std::string_view{}, style, std::forward<OnClick>(onClick));
+    }
+
+    template <std::invocable OnClick>
+    static void Button(const Rect& rect, std::string_view text, std::string_view id,
+                       const GUIStyle& style, OnClick&& onClick)
+    {
+        if (ButtonBehavior(rect, text, id, style))
+            std::forward<OnClick>(onClick)();
+    }
+
+    // Check box with text on its right, styled by GetSkin().toggle. Returns
+    // the new value: !value on the frame a click completes, value otherwise
+    //     muted = GUI::Toggle({ 20, 60, 160, 30 }, muted, "Mudo");
+    // The whole rect is clickable. Identified like a Button (id, else text)
+    static bool Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id = {});
+    static bool Toggle(const Rect& rect, bool value, std::string_view text, const GUIStyle& style);
+    static bool Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id,
+                       const GUIStyle& style);
+
+    // Track over the rect with a square thumb, styled by GetSkin().slider and
+    // GetSkin().sliderThumb. Returns the new value, always within [min, max]
+    // (min > max makes an inverted slider):
+    //     volume = GUI::HorizontalSlider({ 20, 100, 200, 20 }, volume, 0.0f, 1.0f);
+    // Pressing the track jumps the thumb to the mouse; while dragged, the
+    // value follows the mouse X even outside the rect.
+    // Without an id the slider gets an automatic ID from its order among the
+    // scope's widgets without text: pass an id if widgets before it are drawn
+    // only on some frames, or to query it with IsItemHovered(id)
+    static float HorizontalSlider(const Rect& rect, float value, float min, float max,
+                                  std::string_view id = {});
+    static float HorizontalSlider(const Rect& rect, float value, float min, float max,
+                                  const GUIStyle& slider, const GUIStyle& thumb);
+    static float HorizontalSlider(const Rect& rect, float value, float min, float max,
+                                  std::string_view id, const GUIStyle& slider, const GUIStyle& thumb);
+
+    //
+    // Groups
+    //
+
+    // Elements between BeginGroup and EndGroup are placed relative to the
+    // group's top-left corner and clipped to it: nothing outside the group
+    // shows or catches the mouse. The group itself is invisible and
+    // doesn't catch the mouse. Groups nest; every BeginGroup needs an
+    // EndGroup in the same OnGUI
+    static void BeginGroup(const Rect& rect);
+    static void EndGroup();
+
+    //
+    // State. Applies to the elements drawn after the call, and goes back to
+    // the default at the start of every component's OnGUI
+    //
+
+    // Multiplies every color drawn (backgrounds, text, sprites). Default white
+    static void SetColor(const Vector4& color);
+    static Vector4 GetColor();
+
+    // Disabled elements are drawn faded and widgets ignore the mouse (but
+    // still block it, like an Image). Default true
+    static void SetEnabled(bool enabled);
+    static bool IsEnabled();
+
     //
     // Queries
     //
 
-    // True when the mouse is over interactive UI (Box, Button...) as drawn in
+    // True when the mouse is over interactive UI (Image, Button...) as drawn in
     // the last GUI frame. Valid anywhere, e.g. in Update to ignore world
     // clicks that landed on the UI
     static bool IsPointerOverUI();
@@ -82,6 +157,21 @@ public:
     // widgets before drawing them:
     //     Vector2 size = GUI::CalcSize("Play", GUI::GetSkin().button);
     static Vector2 CalcSize(std::string_view text, const GUIStyle& style);
+
+    // True when the mouse is over the last interactive widget (Button, Toggle,
+    // Slider) drawn so far in this OnGUI, and that widget is the topmost one
+    // under it. Image and Label don't count. False before the first
+    // widget, and while disabled:
+    //     GUI::Button(r, "Heal", [&] { hp += 10; });
+    //     if (GUI::IsItemHovered()) GUI::Label(tip, "Restores 10 HP");
+    static bool IsItemHovered();
+
+    // Same for the widget with this key: its explicit id, or its text when it
+    // has none. Works before or after the widget is drawn, but only in the
+    // same OnGUI and at the same PushID level as the widget (anywhere else it
+    // computes another ID and returns false). Widgets with an automatic ID
+    // can't be found this way
+    static bool IsItemHovered(std::string_view id);
 
     //
     // IDs
@@ -106,6 +196,8 @@ private:
     // Hit-test, state and drawing of Button; true on the frame a click
     // completes. An empty id falls back to text. Always false outside OnGUI
     static bool ButtonBehavior(const Rect& rect, std::string_view text, std::string_view id);
+    static bool ButtonBehavior(const Rect& rect, std::string_view text, std::string_view id,
+                               const GUIStyle& style);
 
     ~GUI() = default;
     GUI() = default;

@@ -41,6 +41,8 @@ void UISystem::BeginFrame()
     context.TruncateIDStack(0);
     currentComponent = nullptr;
     scopeIDStackBase = 0;
+    groupStack.clear();
+    ResetScopeState();
 
     windowSize = Window::GetInstance()->GetSize();
     drawList.Reset(Rect{ 0.0f, 0.0f, windowSize.x, windowSize.y });
@@ -84,6 +86,9 @@ void UISystem::ResetState()
     context.Reset();
     currentComponent = nullptr;
     scopeIDStackBase = 0;
+    groupStack.clear();
+    ResetScopeState();
+    sliderDragOffset = 0.0f;
 
     lastFrameSolidRects.clear();
     lastFrameSolidSprites.clear();
@@ -146,6 +151,10 @@ void UISystem::BeginComponentScope(const Component& component)
 
     context.PushID(static_cast<int>(component.GetID()));
     scopeIDStackBase = context.GetIDStackSize();
+
+    // Color, enabled, last item and automatic IDs belong to one OnGUI: a
+    // forgotten SetEnabled(false) doesn't disable another script's GUI
+    ResetScopeState();
 }
 
 void UISystem::EndComponentScope()
@@ -154,6 +163,16 @@ void UISystem::EndComponentScope()
     if (leftover > 0) {
         std::cerr << "[GUI] OnGUI of '" << GetCurrentScopeName() << "' left "
                   << leftover << " PushID without PopID, restoring\n";
+    }
+
+    if (!groupStack.empty()) {
+        std::cerr << "[GUI] OnGUI of '" << GetCurrentScopeName() << "' left "
+                  << groupStack.size() << " BeginGroup without EndGroup, restoring\n";
+
+        // Each open group pushed one clip rect
+        for (std::size_t i = 0; i < groupStack.size(); i++)
+            drawList.PopClipRect();
+        groupStack.clear();
     }
 
     // Also drops the component's own ID pushed in BeginComponentScope
@@ -167,30 +186,20 @@ void UISystem::EndComponentScope()
 // ELEMENTS
 //
 
-void UISystem::Box(const Rect& rect, std::string_view text)
-{
-    // A box on top of a widget hides it from the mouse, like it hides it
-    // from the eye; panels drawn before their widgets don't get in the way
-    if (IsMouseOver(rect))
-        context.SetHoverCandidate(GUIContext::BLOCKING_ID);
-
-    drawList.AddRectFilled(rect, skin.box.normal);
-    DrawStyledText(rect, text, skin.box);
-    AddSolidRect(rect);
-}
-
-void UISystem::Label(const Rect& rect, std::string_view text)
+void UISystem::Label(const Rect& localRect, std::string_view text, const GUIStyle& style)
 {
     // Pure decoration: text floating over the desktop must not eat clicks
-    DrawStyledText(rect, text, skin.label);
+    DrawStyledText(ToScreen(localRect), text, style);
 }
 
-void UISystem::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint)
+void UISystem::Image(const Rect& localRect, int spriteIndex, const Vector4& tint)
 {
+    Rect rect = ToScreen(localRect);
+
     RenderingSystem* rendering = SystemRegistry::GetSystem<RenderingSystem>();
     if (!rendering->IsValidSpriteIndex(spriteIndex)) {
-        if (WarnOnce("GUI::DrawSprite:" + std::to_string(spriteIndex))) {
-            std::cerr << "[GUI] DrawSprite: invalid sprite index " << spriteIndex
+        if (WarnOnce("GUI::Image:" + std::to_string(spriteIndex))) {
+            std::cerr << "[GUI] Image: invalid sprite index " << spriteIndex
                       << " in OnGUI of '" << GetCurrentScopeName() << "', ignoring\n";
         }
         return;
@@ -201,8 +210,10 @@ void UISystem::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint
     // Built before the hit-test below needs it (only the first time)
     GetAlphaMask(spriteIndex);
 
-    // Blocks the widgets under it like a Box, but only on the opaque pixels of
-    // its texture. The tint's alpha doesn't count: an invisible sprite still blocks
+    // An image on top of a widget hides it from the mouse, like it hides it
+    // from the eye, but only on the opaque pixels of its texture; panels drawn
+    // before their widgets don't get in the way. The tint's alpha doesn't
+    // count: an invisible image still blocks
     if (IsMouseOver(rect) && IsSpriteOpaqueAt(spriteIndex, rect, mouse.position))
         context.SetHoverCandidate(GUIContext::BLOCKING_ID);
 
@@ -210,7 +221,7 @@ void UISystem::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint
     // so the top of the rect samples v = 1
     const Vector2 uvTopLeft(0.0f, 1.0f);
     const Vector2 uvBottomRight(1.0f, 0.0f);
-    drawList.AddImage(sprite.texId, rect, uvTopLeft, uvBottomRight, tint);
+    drawList.AddImage(sprite.texId, rect, uvTopLeft, uvBottomRight, Tinted(tint));
 
     // Solid where opaque: the same quad goes to the stamp of the solid FBO,
     // under the same clip, and is kept for IsPointerOverUI
@@ -223,41 +234,141 @@ void UISystem::DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint
     solidSprites.push_back(SolidSprite{ spriteIndex, rect, clip });
 }
 
-bool UISystem::ButtonBehavior(const Rect& rect, std::string_view text, std::string_view explicitId)
+bool UISystem::ButtonBehavior(const Rect& localRect, std::string_view text, std::string_view explicitId,
+                              const GUIStyle& style)
 {
+    Rect rect = ToScreen(localRect);
     GUIID id = ResolveID(text, explicitId);
 
-    // Hover is resolved one frame late so the topmost widget wins (see GUIContext)
-    bool over = IsMouseOver(rect);
-    if (over)
-        context.SetHoverCandidate(id);
-    bool hovered = over && context.IsHot(id);
+    ItemState state = BeginItem(rect, id);
 
-    bool held = context.GetActive() == id;
-    if (held)
-        context.KeepActiveAlive(id);
-
-    // Down before up: a press and release within the same frame still clicks
-    if (hovered && mouse.down) {
-        context.SetActive(id);
-        held = true;
-    }
-
-    // Releasing outside the button cancels the click
-    bool pressed = false;
-    if (held && mouse.up) {
-        pressed = hovered;
-        context.ClearActive();
-    }
-
-    const GUIStyle& style = skin.button;
-    const Vector4& color = (held && hovered) ? style.active : hovered ? style.hover : style.normal;
-
-    drawList.AddRectFilled(rect, color);
+    drawList.AddRectFilled(rect, Tinted(StateColor(style, state.hovered, state.held)));
     DrawStyledText(rect, text, style);
     AddSolidRect(rect);
 
-    return pressed;
+    // Releasing outside the button cancels the click
+    return state.released && state.hovered;
+}
+
+bool UISystem::Toggle(const Rect& localRect, bool value, std::string_view text, std::string_view explicitId,
+                      const GUIStyle& style)
+{
+    Rect rect = ToScreen(localRect);
+    GUIID id = ResolveID(text, explicitId);
+
+    // The whole rect (box and text) is clickable, like in Unity
+    ItemState state = BeginItem(rect, id);
+    if (state.released && state.hovered)
+        value = !value;
+
+    // Square box at the left edge, vertically centered
+    float side = std::max(0.0f, std::min(rect.height - 2.0f * style.padding, rect.width));
+    Rect box { rect.x + style.padding, rect.y + (rect.height - side) * 0.5f, side, side };
+    drawList.AddRectFilled(box, Tinted(StateColor(style, state.hovered, state.held)));
+
+    // Shows the value after this frame's click, so the check never lags a frame
+    if (value) {
+        float inset = side * 0.25f;
+        Rect check { box.x + inset, box.y + inset, side - 2.0f * inset, side - 2.0f * inset };
+        drawList.AddRectFilled(check, Tinted(style.textColor));
+    }
+
+    // Text to the right of the box (DrawStyledText adds the padding again as the gap)
+    float textX = box.x + box.width;
+    Rect textRect { textX, rect.y, std::max(0.0f, rect.x + rect.width - textX), rect.height };
+    DrawStyledText(textRect, text, style);
+
+    AddSolidRect(rect);
+
+    return value;
+}
+
+float UISystem::HorizontalSlider(const Rect& localRect, float value, float min, float max,
+                                 std::string_view explicitId,
+                                 const GUIStyle& sliderStyle, const GUIStyle& thumbStyle)
+{
+    Rect rect = ToScreen(localRect);
+
+    // No text: the explicit id or an automatic ID
+    GUIID id = ResolveID({}, explicitId);
+
+    // min > max makes an inverted slider; the value is kept inside either way
+    float low = std::min(min, max);
+    float high = std::max(min, max);
+    value = std::clamp(value, low, high);
+
+    ItemState state = BeginItem(rect, id);
+
+    // The thumb's center travels between half a thumb from each end
+    float thumbSide = std::max(0.0f, std::min(rect.height, rect.width));
+    float travelStart = rect.x + thumbSide * 0.5f;
+    float travel = rect.width - thumbSide;
+
+    auto ThumbCenter = [&](float v) {
+        float t = (max == min) ? 0.0f : std::clamp((v - min) / (max - min), 0.0f, 1.0f);
+        return travelStart + t * travel;
+    };
+
+    if (state.activated) {
+        // Grabbed by the thumb: keeps the grab point under the mouse instead of jumping
+        float center = ThumbCenter(value);
+        bool onThumb = std::abs(mouse.position.x - center) <= thumbSide * 0.5f;
+        sliderDragOffset = onThumb ? mouse.position.x - center : 0.0f;
+    }
+
+    // While held the value follows the mouse X, even outside the rect
+    if (state.held && travel > 0.0f) {
+        float t = std::clamp((mouse.position.x - sliderDragOffset - travelStart) / travel, 0.0f, 1.0f);
+        value = std::clamp(min + t * (max - min), low, high);
+    }
+
+    drawList.AddRectFilled(rect, Tinted(state.hovered ? sliderStyle.hover : sliderStyle.normal));
+
+    const Vector4& thumbColor = state.held ? thumbStyle.active
+                              : state.hovered ? thumbStyle.hover
+                              : thumbStyle.normal;
+    Rect thumb { ThumbCenter(value) - thumbSide * 0.5f, rect.y + (rect.height - thumbSide) * 0.5f,
+                 thumbSide, thumbSide };
+    drawList.AddRectFilled(thumb, Tinted(thumbColor));
+
+    AddSolidRect(rect);
+
+    return value;
+}
+
+void UISystem::BeginGroup(const Rect& localRect)
+{
+    // Nested groups are local to their parent
+    Rect rect = ToScreen(localRect);
+
+    groupStack.push_back(rect);
+    drawList.PushClipRect(rect);
+}
+
+void UISystem::EndGroup()
+{
+    if (groupStack.empty()) {
+        std::cerr << "[GUI] EndGroup without a matching BeginGroup in OnGUI of '"
+                  << GetCurrentScopeName() << "', ignoring\n";
+        return;
+    }
+
+    groupStack.pop_back();
+    drawList.PopClipRect();
+}
+
+bool UISystem::IsItemHovered() const
+{
+    // A disabled widget never reports hover; while disabled, nothing does
+    return enabled && lastItem.hovered;
+}
+
+bool UISystem::IsItemHovered(std::string_view id) const
+{
+    // Same key through the same ID stack gives the widget's ID. Read from
+    // last frame's hover, so it works before or after the widget is drawn.
+    // Widgets with an automatic ID can't be found by string
+    return enabled && !id.empty() && context.IsHot(context.GetID(id));
 }
 
 //
@@ -267,6 +378,16 @@ bool UISystem::ButtonBehavior(const Rect& rect, std::string_view text, std::stri
 GUIID UISystem::ResolveID(std::string_view text, std::string_view explicitId)
 {
     std::string_view key = explicitId.empty() ? text : explicitId;
+
+    // Nothing to identify it by (e.g. a Slider without id): its position
+    // among the scope's keyless widgets. Never a duplicate, but it changes
+    // if a keyless widget before it is drawn only on some frames
+    if (key.empty()) {
+        GUIID autoId = context.GetAutoID(autoIdCounter++);
+        context.RegisterID(autoId);
+        return autoId;
+    }
+
     GUIID id = context.GetID(key);
 
     if (!context.RegisterID(id)) {
@@ -278,6 +399,78 @@ GUIID UISystem::ResolveID(std::string_view text, std::string_view explicitId)
     }
 
     return id;
+}
+
+UISystem::ItemState UISystem::BeginItem(const Rect& screenRect, GUIID id)
+{
+    ItemState state;
+    bool over = IsMouseOver(screenRect);
+
+    // Disabled: still on top of what's under it, but inert. Not kept alive,
+    // so a widget disabled mid-drag is released at EndFrame
+    if (!enabled) {
+        if (over)
+            context.SetHoverCandidate(GUIContext::BLOCKING_ID);
+        lastItem = { id, false };
+        return state;
+    }
+
+    // Hover is resolved one frame late so the topmost widget wins (see GUIContext)
+    if (over)
+        context.SetHoverCandidate(id);
+    state.hovered = over && context.IsHot(id);
+
+    state.held = context.GetActive() == id;
+    if (state.held)
+        context.KeepActiveAlive(id);
+
+    // Down before up: a press and release within the same frame still counts
+    if (state.hovered && mouse.down) {
+        context.SetActive(id);
+        state.held = true;
+        state.activated = true;
+    }
+
+    if (state.held && mouse.up) {
+        state.released = true;
+        context.ClearActive();
+    }
+
+    // The same hover the widget is colored with
+    lastItem = { id, state.hovered };
+
+    return state;
+}
+
+const Vector4& UISystem::StateColor(const GUIStyle& style, bool hovered, bool held)
+{
+    // Pressed shows only while the mouse is still over it
+    return (held && hovered) ? style.active : hovered ? style.hover : style.normal;
+}
+
+Vector4 UISystem::Tinted(const Vector4& value) const
+{
+    Vector4 result(value.x * color.x, value.y * color.y, value.z * color.z, value.w * color.w);
+    if (!enabled)
+        result.w *= DISABLED_ALPHA;
+    return result;
+}
+
+Rect UISystem::ToScreen(const Rect& rect) const
+{
+    if (groupStack.empty())
+        return rect;
+
+    const Rect& group = groupStack.back();
+    return Rect { rect.x + group.x, rect.y + group.y, rect.width, rect.height };
+}
+
+void UISystem::ResetScopeState()
+{
+    color = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+    enabled = true;
+    lastItem = {};
+    autoIdCounter = 0;
 }
 
 bool UISystem::IsMouseOver(const Rect& rect) const
@@ -306,7 +499,7 @@ void UISystem::DrawStyledText(const Rect& rect, std::string_view text, const GUI
         std::max(0.0f, rect.height - 2.0f * style.padding)
     };
 
-    drawList.AddText(ResolveFont(style.font), inner, text, style.textColor, style.alignment);
+    drawList.AddText(ResolveFont(style.font), inner, text, Tinted(style.textColor), style.alignment);
 }
 
 const Font& UISystem::ResolveFont(int fontIndex)

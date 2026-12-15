@@ -62,6 +62,15 @@ GUIID GUIContext::GetID(std::string_view key) const
     return Hash(key.data(), key.size(), GetSeed());
 }
 
+GUIID GUIContext::GetAutoID(std::uint32_t n) const
+{
+    // Seeded by a fixed tag first, so an automatic ID doesn't equal the ID
+    // of a widget whose key happens to be the same bytes
+    static constexpr char AUTO_TAG[] = "#auto";
+    GUIID tagged = Hash(AUTO_TAG, sizeof(AUTO_TAG) - 1, GetSeed());
+    return Hash(&n, sizeof(n), tagged);
+}
+
 void GUIContext::TruncateIDStack(std::size_t size)
 {
     if (idStack.size() > size)

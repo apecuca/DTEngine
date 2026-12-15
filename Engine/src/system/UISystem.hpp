@@ -57,21 +57,54 @@ public:
     void ResetState();
 
     //
-    // Elements
+    // Elements. Every rect is local to the current group (window pixels
+    // when there's none)
     //
 
-    void Box(const Rect& rect, std::string_view text);
+    // Sprite stretched over the rect. Blocks hover and catches the mouse on
+    // the opaque pixels of its texture (texel alpha > SOLID_ALPHA_THRESHOLD);
+    // the tint's alpha doesn't count
+    void Image(const Rect& rect, int spriteIndex, const Vector4& tint);
 
     // Text only: no background, not solid, doesn't block hover
-    void Label(const Rect& rect, std::string_view text);
+    void Label(const Rect& rect, std::string_view text, const GUIStyle& style);
 
-    // Also catches the mouse, but only on the opaque pixels of its texture
-    // (texel alpha > SOLID_ALPHA_THRESHOLD); the tint's alpha doesn't count
-    void DrawSprite(const Rect& rect, int spriteIndex, const Vector4& tint);
+    // Sprite of GUI::Image without a sprite: the engine's internal white
+    // square (images/square.png, loaded first by the RenderingSystem)
+    static constexpr int DEFAULT_SPRITE = 0;
 
     // Draws the button and returns true on the frame a click completes
     // (pressed and released over it). An empty id falls back to text
-    bool ButtonBehavior(const Rect& rect, std::string_view text, std::string_view id);
+    bool ButtonBehavior(const Rect& rect, std::string_view text, std::string_view id, const GUIStyle& style);
+
+    // Check box with text on its right; returns !value on the frame a click completes
+    bool Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id,
+                const GUIStyle& style);
+
+    // Track and thumb; while dragged the value follows the mouse X, even
+    // outside the rect. Always returns a value clamped to [min, max]
+    float HorizontalSlider(const Rect& rect, float value, float min, float max, std::string_view id,
+                           const GUIStyle& sliderStyle, const GUIStyle& thumbStyle);
+
+    // Groups move the origin of what follows to the group's corner and clip it to the group
+    void BeginGroup(const Rect& rect);
+    void EndGroup();
+
+    //
+    // State of the current component's OnGUI (reset for every component)
+    //
+
+    void SetColor(const Vector4& value) { color = value; }
+    const Vector4& GetColor() const { return color; }
+
+    void SetEnabled(bool value) { enabled = value; }
+    bool IsEnabled() const { return enabled; }
+
+    // Mouse over the last interactive widget drawn in this scope
+    bool IsItemHovered() const;
+
+    // Mouse over the widget with this key (explicit id or text) in the current ID scope
+    bool IsItemHovered(std::string_view id) const;
 
     GUISkin& GetSkin() { return skin; }
 
@@ -94,9 +127,36 @@ private:
     // Stamps this frame's interactive rects on the bound framebuffer (the solid FBO)
     void RenderSolid();
 
-    // ID of a widget: explicitId if given, otherwise its text. Warns once
-    // when two widgets of the same scope end up with the same ID
+    // ID of a widget: explicitId if given, otherwise its text, otherwise
+    // (both empty) an automatic ID from the scope's widget counter. Warns
+    // once when two widgets of the same scope end up with the same ID
     GUIID ResolveID(std::string_view text, std::string_view explicitId);
+
+    // Interaction of one frame of a widget (see BeginItem)
+    struct ItemState
+    {
+        bool hovered = false;       // under the mouse, and topmost
+        bool held = false;          // active: pressed on it and not released yet
+        bool activated = false;     // became active this frame
+        bool released = false;      // the mouse was released this frame while active
+    };
+
+    // Hover, press and release of an interactive widget, shared by Button,
+    // Toggle and Slider. Also records the widget as the last item. Disabled
+    // widgets only block the mouse, like an Image. screenRect is in window pixels
+    ItemState BeginItem(const Rect& screenRect, GUIID id);
+
+    // Background color for the widget's state
+    static const Vector4& StateColor(const GUIStyle& style, bool hovered, bool held);
+
+    // color multiplied by the global color, and faded when disabled
+    Vector4 Tinted(const Vector4& value) const;
+
+    // Rect local to the current group, in window pixels
+    Rect ToScreen(const Rect& rect) const;
+
+    // Resets what one OnGUI may change and must not leak into the next one
+    void ResetScopeState();
 
     // Mouse inside the rect and inside the current clip
     bool IsMouseOver(const Rect& rect) const;
@@ -191,6 +251,32 @@ private:
     // ID stack height right after the current component's own ID was pushed.
     // PopID can't go below it
     std::size_t scopeIDStackBase = 0;
+
+    // Open groups, in window pixels (the top one is the current origin and clip).
+    // Empty between components
+    std::vector<Rect> groupStack;
+
+    // Widgets without a key drawn so far in this scope (see ResolveID)
+    std::uint32_t autoIdCounter = 0;
+
+    // Set by GUI::SetColor/SetEnabled, reset for every component
+    Vector4 color { 1.0f, 1.0f, 1.0f, 1.0f };
+    bool enabled = true;
+
+    // Alpha multiplier of everything drawn while disabled
+    static constexpr float DISABLED_ALPHA = 0.5f;
+
+    // Last interactive widget drawn in this scope, for IsItemHovered()
+    struct LastItem
+    {
+        GUIID id = 0;
+        bool hovered = false;
+    };
+    LastItem lastItem;
+
+    // Mouse X minus the thumb's center when the active slider was grabbed
+    // by its thumb (0 when grabbed by the track, so the thumb jumps to the mouse)
+    float sliderDragOffset = 0.0f;
 
     // Problems already logged (see WarnOnce)
     std::unordered_set<std::string> warnedKeys;

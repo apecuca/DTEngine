@@ -34,6 +34,10 @@ public:
     // ID of 'key' (a widget's explicit id, or its text) in the current scope
     GUIID GetID(std::string_view key) const;
 
+    // ID of the n-th widget without a key (no text, no explicit id) in the
+    // current scope. Stable only while the same widgets are drawn in the same order
+    GUIID GetAutoID(std::uint32_t n) const;
+
     std::size_t GetIDStackSize() const { return idStack.size(); }
 
     // Drops entries above 'size' (restores a scope left unbalanced)
@@ -65,7 +69,7 @@ public:
 
 public:
     // Hover candidate of elements that block the widgets under them
-    // without being widgets themselves (e.g. GUI::Box)
+    // without being widgets themselves (e.g. GUI::Image)
     static constexpr GUIID BLOCKING_ID = 0xFFFFFFFFu;
 
 public:
