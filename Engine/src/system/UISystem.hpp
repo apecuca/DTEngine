@@ -77,9 +77,10 @@ public:
     // (pressed and released over it). An empty id falls back to text
     bool ButtonBehavior(const Rect& rect, std::string_view text, std::string_view id, const GUIStyle& style);
 
-    // Check box with text on its right; returns !value on the frame a click completes
+    // Check box with text on its right; returns !value on the frame a click
+    // completes. style draws the box and text, checkStyle the check mark
     bool Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id,
-                const GUIStyle& style);
+                const GUIStyle& style, const GUIStyle& checkStyle);
 
     // Track and thumb; while dragged the value follows the mouse X, even
     // outside the rect. Always returns a value clamped to [min, max]
@@ -150,8 +151,22 @@ private:
     // widgets only block the mouse, like an Image. screenRect is in window pixels
     ItemState BeginItem(const Rect& screenRect, GUIID id);
 
-    // Background color for the widget's state
-    static const Vector4& StateColor(const GUIStyle& style, bool hovered, bool held);
+    // Which of a style's per-state looks (color or sprite) a widget shows
+    enum class VisualState { Normal, Hover, Active };
+
+    // Button and Toggle: pressed only while held with the mouse still over it
+    static VisualState PressState(bool hovered, bool held);
+
+    // Background color for the state
+    static const Vector4& StateColor(const GUIStyle& style, VisualState state);
+
+    // The style's sprite for the state (its own, else normalSprite), or -1
+    // when it has none or the index is invalid (warned once per index)
+    int ResolveStyleSprite(const GUIStyle& style, VisualState state);
+
+    // The state's sprite over rect (9-sliced by style.border), or its color
+    // when there's no sprite. Both pass through Tinted
+    void DrawBackground(const Rect& rect, const GUIStyle& style, VisualState state);
 
     // color multiplied by the global color, and faded when disabled
     Vector4 Tinted(const Vector4& value) const;

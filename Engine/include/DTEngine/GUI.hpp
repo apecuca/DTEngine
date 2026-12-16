@@ -8,7 +8,10 @@
 // Rects are in window pixels: origin at the top-left corner, Y down. Inside
 // a BeginGroup they are relative to the group's top-left corner instead.
 // Label and every widget have an overload taking the GUIStyle to use instead
-// of the skin's; it always comes last (before a Button's onClick)
+// of the skin's; it always comes last (before a Button's onClick).
+// Widgets draw their style's color per state, or its sprite per state when
+// it has one (9-sliced by GUIStyle::border); either way a widget catches the
+// mouse in its whole rect, not by the sprite's alpha
 //
 
 #include <DTEngine/GUIStyle.hpp>
@@ -92,18 +95,24 @@ public:
             std::forward<OnClick>(onClick)();
     }
 
-    // Check box with text on its right, styled by GetSkin().toggle. Returns
-    // the new value: !value on the frame a click completes, value otherwise
+    // Check box with text on its right, styled by GetSkin().toggle, and a check
+    // mark styled by GetSkin().toggleCheck. Returns the new value: !value on
+    // the frame a click completes, value otherwise
     //     muted = GUI::Toggle({ 20, 60, 160, 30 }, muted, "Mudo");
     // The whole rect is clickable. Identified like a Button (id, else text)
     static bool Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id = {});
     static bool Toggle(const Rect& rect, bool value, std::string_view text, const GUIStyle& style);
     static bool Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id,
                        const GUIStyle& style);
+    static bool Toggle(const Rect& rect, bool value, std::string_view text,
+                       const GUIStyle& style, const GUIStyle& checkStyle);
+    static bool Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id,
+                       const GUIStyle& style, const GUIStyle& checkStyle);
 
-    // Track over the rect with a square thumb, styled by GetSkin().slider and
-    // GetSkin().sliderThumb. Returns the new value, always within [min, max]
-    // (min > max makes an inverted slider):
+    // Track over the rect with a thumb, styled by GetSkin().slider and
+    // GetSkin().sliderThumb. The thumb is square, or with a sprite as tall as
+    // the rect and as wide as the sprite's aspect ratio gives. Returns the new
+    // value, always within [min, max] (min > max makes an inverted slider):
     //     volume = GUI::HorizontalSlider({ 20, 100, 200, 20 }, volume, 0.0f, 1.0f);
     // Pressing the track jumps the thumb to the mouse; while dragged, the
     // value follows the mouse X even outside the rect.

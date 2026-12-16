@@ -5,6 +5,7 @@
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GUI.hpp>
 #include <DTEngine/InputManager.hpp>
+#include <DTEngine/RenderingManager.hpp>
 #include <DTEngine/WorldManager.hpp>
 
 #include <cmath>
@@ -168,6 +169,65 @@ public:
         customValue = GUI::HorizontalSlider({ 880, 565, 220, 18 }, customValue, 0.0f, 100.0f, "custom",
                                             greenTrack, orangeThumb);
         GUI::Label({ 1110, 559, 200, 30 }, "Estilo próprio: " + std::to_string((int)std::lround(customValue)));
+
+        // ---- Phase 5 ----
+        // Button with a sprite per state, 9-sliced: the wide, the short and the
+        // tiny one (smaller than its borders) keep their rounded corners
+        GUI::Button({ 1420, 20, 200, 48 }, "Sprite", spriteButton, [] { std::cout << "[DebugHud] Sprite\n"; });
+        GUI::Button({ 1630, 20, 80, 28 }, "Mini", spriteButton, [] { std::cout << "[DebugHud] Mini\n"; });
+        GUI::Button({ 1720, 20, 16, 16 }, "", spriteButton, [] { std::cout << "[DebugHud] Tiny\n"; });
+
+        // Only normalSprite: the same image in every state
+        GUI::Button({ 1420, 78, 200, 40 }, "Só normal", normalOnlyButton, [] { std::cout << "[DebugHud] Só normal\n"; });
+
+        // Toggle with a framed box and a green tick (no hover sprite: falls back to normal)
+        spriteToggle = GUI::Toggle({ 1420, 128, 220, 34 }, spriteToggle, "Toggle com sprite",
+                                   spriteToggleBox, spriteCheck);
+
+        // Pill track (horizontal 9-slice) and a tall, narrow thumb that keeps its aspect
+        spriteSlider = GUI::HorizontalSlider({ 1420, 174, 220, 24 }, spriteSlider, 0.0f, 1.0f, "spriteSlider",
+                                             spriteTrack, spriteThumb);
+        GUI::Label({ 1650, 171, 120, 30 }, std::to_string((int)std::lround(spriteSlider * 100)) + "%");
+
+        // SetEnabled and SetColor apply to sprites too
+        GUI::SetEnabled(false);
+        GUI::Button({ 1420, 210, 140, 40 }, "Desabilitado", spriteButton, [] { std::cout << "[DebugHud] (nunca)\n"; });
+        GUI::SetEnabled(true);
+        GUI::SetColor(Vector4(1.0f, 0.55f, 0.55f, 1.0f));
+        GUI::Button({ 1570, 210, 140, 40 }, "Tingido", spriteButton, [] { std::cout << "[DebugHud] Tingido\n"; });
+        GUI::SetColor(Vector4(1.0f, 1.0f, 1.0f, 1.0f));
+
+        // Invalid sprite in a style: warns once and draws the style's colors
+        GUI::Button({ 1420, 260, 200, 40 }, "Sprite 999", invalidSpriteButton, [] { std::cout << "[DebugHud] 999\n"; });
+    }
+
+    // Loads the Phase 5 sprites (once per run: LoadWorld recreates this
+    // component, and sprites are never unloaded) and builds their styles
+    void Start() override {
+        struct UISprites { int button, buttonHover, buttonActive, toggleBox, check, track, thumb; };
+        static const UISprites sprites {
+            RenderingManager::LoadSprite("ui/button.png", 100.0f),
+            RenderingManager::LoadSprite("ui/button_hover.png", 100.0f),
+            RenderingManager::LoadSprite("ui/button_active.png", 100.0f),
+            RenderingManager::LoadSprite("ui/toggle_box.png", 100.0f),
+            RenderingManager::LoadSprite("ui/check.png", 100.0f),
+            RenderingManager::LoadSprite("ui/track.png", 100.0f),
+            RenderingManager::LoadSprite("ui/thumb.png", 100.0f)
+        };
+
+        spriteButton = GUIStyle {
+            .normalSprite = sprites.button,
+            .hoverSprite = sprites.buttonHover,
+            .activeSprite = sprites.buttonActive,
+            .border = { 12, 12, 12, 12 }
+        };
+        normalOnlyButton = GUIStyle { .normalSprite = sprites.button, .border = { 12, 12, 12, 12 } };
+        spriteToggleBox = GUIStyle { .alignment = TextAnchor::MiddleLeft, .normalSprite = sprites.toggleBox };
+        spriteCheck = GUIStyle { .normalSprite = sprites.check };
+        spriteTrack = GUIStyle { .normalSprite = sprites.track, .border = { 8, 0, 8, 0 } };
+        spriteThumb = GUIStyle { .normalSprite = sprites.thumb };
+        invalidSpriteButton = GUI::GetSkin().button;
+        invalidSpriteButton.normalSprite = 999;
     }
 
     // IsPointerOverUI in Update (before OnGUI), logging only when it changes
@@ -220,6 +280,12 @@ private:
         .hover  = { 1.00f, 0.65f, 0.25f, 1.00f },
         .active = { 1.00f, 0.80f, 0.45f, 1.00f }    // while dragged
     };
+
+    // Phase 5: sprite styles, built in Start once the sprites are loaded
+    bool spriteToggle = true;
+    float spriteSlider = 0.5f;
+    GUIStyle spriteButton, normalOnlyButton, spriteToggleBox, spriteCheck, spriteTrack, spriteThumb;
+    GUIStyle invalidSpriteButton;
 };
 
 #endif

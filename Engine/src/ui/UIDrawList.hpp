@@ -48,6 +48,13 @@ public:
     void AddImage(unsigned int texId, const Rect& rect,
                   const Vector2& uvTopLeft, const Vector2& uvBottomRight, const Vector4& color);
 
+    // Whole texture (loaded flipped, like every sprite: v = 1 at the top)
+    // over rect, 9-sliced by border (in texture pixels, texSize = texture
+    // size). Corners keep their pixel size, shrunk in proportion when the
+    // rect is smaller than two borders. A zero border is a single quad
+    void AddImageSliced(unsigned int texId, const Rect& rect, const Vector2& texSize,
+                        const GUIBorder& border, const Vector4& color);
+
     // UTF-8 text placed inside rect by anchor; '\n' starts a new line, each
     // line aligned on its own. Text larger than the rect overflows it (only
     // the current clip cuts it). Characters the font lacks are skipped

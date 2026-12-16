@@ -71,8 +71,10 @@ bool GUI::ButtonBehavior(const Rect& rect, std::string_view text, std::string_vi
 
 bool GUI::Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id)
 {
-    if (UISystem* ui = GetUIForCall("GUI::Toggle"))
-        return ui->Toggle(rect, value, text, id, ui->GetSkin().toggle);
+    if (UISystem* ui = GetUIForCall("GUI::Toggle")) {
+        GUISkin& skin = ui->GetSkin();
+        return ui->Toggle(rect, value, text, id, skin.toggle, skin.toggleCheck);
+    }
     return value;
 }
 
@@ -85,7 +87,21 @@ bool GUI::Toggle(const Rect& rect, bool value, std::string_view text, std::strin
                  const GUIStyle& style)
 {
     if (UISystem* ui = GetUIForCall("GUI::Toggle"))
-        return ui->Toggle(rect, value, text, id, style);
+        return ui->Toggle(rect, value, text, id, style, ui->GetSkin().toggleCheck);
+    return value;
+}
+
+bool GUI::Toggle(const Rect& rect, bool value, std::string_view text,
+                 const GUIStyle& style, const GUIStyle& checkStyle)
+{
+    return Toggle(rect, value, text, std::string_view{}, style, checkStyle);
+}
+
+bool GUI::Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id,
+                 const GUIStyle& style, const GUIStyle& checkStyle)
+{
+    if (UISystem* ui = GetUIForCall("GUI::Toggle"))
+        return ui->Toggle(rect, value, text, id, style, checkStyle);
     return value;
 }
 

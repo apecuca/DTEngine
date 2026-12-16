@@ -273,7 +273,7 @@ bool UISystem::ButtonBehavior(const Rect& localRect, std::string_view text, std:
 
     ItemState state = BeginItem(rect, id);
 
-    drawList.AddRectFilled(rect, Tinted(StateColor(style, state.hovered, state.held)));
+    DrawBackground(rect, style, PressState(state.hovered, state.held));
     DrawStyledText(rect, text, style);
     AddSolidRect(rect);
 
@@ -282,7 +282,7 @@ bool UISystem::ButtonBehavior(const Rect& localRect, std::string_view text, std:
 }
 
 bool UISystem::Toggle(const Rect& localRect, bool value, std::string_view text, std::string_view explicitId,
-                      const GUIStyle& style)
+                      const GUIStyle& style, const GUIStyle& checkStyle)
 {
     Rect rect = ToScreen(localRect);
     GUIID id = ResolveID(text, explicitId);
@@ -292,16 +292,25 @@ bool UISystem::Toggle(const Rect& localRect, bool value, std::string_view text, 
     if (state.released && state.hovered)
         value = !value;
 
+    VisualState visual = PressState(state.hovered, state.held);
+
     // Square box at the left edge, vertically centered
     float side = std::max(0.0f, std::min(rect.height - 2.0f * style.padding, rect.width));
     Rect box { rect.x + style.padding, rect.y + (rect.height - side) * 0.5f, side, side };
-    drawList.AddRectFilled(box, Tinted(StateColor(style, state.hovered, state.held)));
+    DrawBackground(box, style, visual);
 
-    // Shows the value after this frame's click, so the check never lags a frame
+    // Shows the value after this frame's click, so the check never lags a frame.
+    // A check sprite covers the whole box (its art brings its own margin); a
+    // plain color fills a square inset into it
     if (value) {
-        float inset = side * 0.25f;
-        Rect check { box.x + inset, box.y + inset, side - 2.0f * inset, side - 2.0f * inset };
-        drawList.AddRectFilled(check, Tinted(style.textColor));
+        if (ResolveStyleSprite(checkStyle, visual) >= 0) {
+            DrawBackground(box, checkStyle, visual);
+        }
+        else {
+            float inset = side * 0.25f;
+            Rect check { box.x + inset, box.y + inset, side - 2.0f * inset, side - 2.0f * inset };
+            drawList.AddRectFilled(check, Tinted(StateColor(checkStyle, visual)));
+        }
     }
 
     // Text to the right of the box (DrawStyledText adds the padding again as the gap)
@@ -330,10 +339,23 @@ float UISystem::HorizontalSlider(const Rect& localRect, float value, float min, 
 
     ItemState state = BeginItem(rect, id);
 
+    // Square thumb, or with a sprite as tall as the slider and as wide as the
+    // sprite's aspect ratio gives (a round thumb stays round)
+    float thumbWidth = std::max(0.0f, std::min(rect.height, rect.width));
+    float thumbHeight = thumbWidth;
+
+    int thumbSprite = ResolveStyleSprite(thumbStyle, VisualState::Normal);
+    if (thumbSprite >= 0) {
+        const Sprite& sprite = SystemRegistry::GetSystem<RenderingSystem>()->GetSprite(thumbSprite);
+        float aspect = sprite.height > 0 ? (float)sprite.width / (float)sprite.height : 1.0f;
+
+        thumbHeight = std::max(0.0f, rect.height);
+        thumbWidth = std::clamp(thumbHeight * aspect, 0.0f, std::max(0.0f, rect.width));
+    }
+
     // The thumb's center travels between half a thumb from each end
-    float thumbSide = std::max(0.0f, std::min(rect.height, rect.width));
-    float travelStart = rect.x + thumbSide * 0.5f;
-    float travel = rect.width - thumbSide;
+    float travelStart = rect.x + thumbWidth * 0.5f;
+    float travel = rect.width - thumbWidth;
 
     auto ThumbCenter = [&](float v) {
         float t = (max == min) ? 0.0f : std::clamp((v - min) / (max - min), 0.0f, 1.0f);
@@ -343,7 +365,7 @@ float UISystem::HorizontalSlider(const Rect& localRect, float value, float min, 
     if (state.activated) {
         // Grabbed by the thumb: keeps the grab point under the mouse instead of jumping
         float center = ThumbCenter(value);
-        bool onThumb = std::abs(mouse.position.x - center) <= thumbSide * 0.5f;
+        bool onThumb = std::abs(mouse.position.x - center) <= thumbWidth * 0.5f;
         sliderDragOffset = onThumb ? mouse.position.x - center : 0.0f;
     }
 
@@ -353,14 +375,15 @@ float UISystem::HorizontalSlider(const Rect& localRect, float value, float min, 
         value = std::clamp(min + t * (max - min), low, high);
     }
 
-    drawList.AddRectFilled(rect, Tinted(state.hovered ? sliderStyle.hover : sliderStyle.normal));
+    // The track never looks pressed; the thumb does for the whole drag, even off the rect
+    DrawBackground(rect, sliderStyle, state.hovered ? VisualState::Hover : VisualState::Normal);
 
-    const Vector4& thumbColor = state.held ? thumbStyle.active
-                              : state.hovered ? thumbStyle.hover
-                              : thumbStyle.normal;
-    Rect thumb { ThumbCenter(value) - thumbSide * 0.5f, rect.y + (rect.height - thumbSide) * 0.5f,
-                 thumbSide, thumbSide };
-    drawList.AddRectFilled(thumb, Tinted(thumbColor));
+    VisualState thumbVisual = state.held ? VisualState::Active
+                            : state.hovered ? VisualState::Hover
+                            : VisualState::Normal;
+    Rect thumb { ThumbCenter(value) - thumbWidth * 0.5f, rect.y + (rect.height - thumbHeight) * 0.5f,
+                 thumbWidth, thumbHeight };
+    DrawBackground(thumb, thumbStyle, thumbVisual);
 
     AddSolidRect(rect);
 
@@ -473,10 +496,59 @@ UISystem::ItemState UISystem::BeginItem(const Rect& screenRect, GUIID id)
     return state;
 }
 
-const Vector4& UISystem::StateColor(const GUIStyle& style, bool hovered, bool held)
+UISystem::VisualState UISystem::PressState(bool hovered, bool held)
 {
     // Pressed shows only while the mouse is still over it
-    return (held && hovered) ? style.active : hovered ? style.hover : style.normal;
+    if (held && hovered)
+        return VisualState::Active;
+    return hovered ? VisualState::Hover : VisualState::Normal;
+}
+
+const Vector4& UISystem::StateColor(const GUIStyle& style, VisualState state)
+{
+    switch (state) {
+        case VisualState::Hover:  return style.hover;
+        case VisualState::Active: return style.active;
+        default:                  return style.normal;
+    }
+}
+
+int UISystem::ResolveStyleSprite(const GUIStyle& style, VisualState state)
+{
+    int spriteIndex = style.normalSprite;
+    if (state == VisualState::Hover && style.hoverSprite != -1)
+        spriteIndex = style.hoverSprite;
+    else if (state == VisualState::Active && style.activeSprite != -1)
+        spriteIndex = style.activeSprite;
+
+    if (spriteIndex == -1)
+        return -1;
+
+    if (!SystemRegistry::GetSystem<RenderingSystem>()->IsValidSpriteIndex(spriteIndex)) {
+        if (WarnOnce("GUI::StyleSprite:" + std::to_string(spriteIndex))) {
+            std::cerr << "[GUI] Invalid sprite index " << spriteIndex
+                      << " in a GUIStyle; drawing its color instead\n";
+        }
+        return -1;
+    }
+
+    return spriteIndex;
+}
+
+void UISystem::DrawBackground(const Rect& rect, const GUIStyle& style, VisualState state)
+{
+    int spriteIndex = ResolveStyleSprite(style, state);
+    if (spriteIndex < 0) {
+        drawList.AddRectFilled(rect, Tinted(StateColor(style, state)));
+        return;
+    }
+
+    // Untinted by the state (each state has its own sprite); only the
+    // global color and the disabled fade apply. Drawn only: the widget is
+    // solid by its rect, so the sprite never enters the solid lists
+    const Sprite& sprite = SystemRegistry::GetSystem<RenderingSystem>()->GetSprite(spriteIndex);
+    drawList.AddImageSliced(sprite.texId, rect, Vector2((float)sprite.width, (float)sprite.height),
+                            style.border, Tinted(Vector4(1.0f, 1.0f, 1.0f, 1.0f)));
 }
 
 Vector4 UISystem::Tinted(const Vector4& value) const
