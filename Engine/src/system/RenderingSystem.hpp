@@ -53,7 +53,11 @@ public:
     float GetFramesInTimeInterval(float time) const;
     
     bool IsPositionSolid(int x, int y, Vector2 size) const;
-    
+
+    // A main camera exists, is enabled and its GameObject is active. Without
+    // one, the frame is a black screen with a message and no GUI
+    bool HasActiveCamera() const;
+
 protected:
     bool Init() override;
     

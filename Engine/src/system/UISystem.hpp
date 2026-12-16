@@ -124,6 +124,10 @@ private:
     // Draws this frame's GUI on the bound framebuffer (the window), on top of everything
     void Render();
 
+    // Draws text centered on the window, in the default font, on the bound
+    // framebuffer. For engine messages drawn instead of the GUI (e.g. no camera)
+    void RenderMessage(std::string_view text);
+
     // Stamps this frame's interactive rects on the bound framebuffer (the solid FBO)
     void RenderSolid();
 
@@ -236,6 +240,9 @@ private:
     // This frame's sprites again, stamped on the solid FBO by ui_solid.frag
     UIDrawList solidSpriteList;
 
+    // Geometry of RenderMessage, rebuilt on every call
+    UIDrawList messageList;
+
     // By sprite index. Never dropped: loaded sprites are never unloaded
     std::unordered_map<int, AlphaMask> alphaMasks;
 
@@ -244,6 +251,10 @@ private:
 
     // True between BeginFrame and EndFrame
     bool inGUIPhase = false;
+
+    // No active camera at BeginFrame: OnGUI runs, but the GUI is neither
+    // drawn nor interactive this frame
+    bool hiddenThisFrame = false;
 
     // Component whose OnGUI is running; null between components
     const Component* currentComponent = nullptr;

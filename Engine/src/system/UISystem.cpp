@@ -57,6 +57,20 @@ void UISystem::BeginFrame()
     mouse.down = input->GetMouseButtonDown(DTK_MOUSEL);
     mouse.up = input->GetMouseButtonUp(DTK_MOUSEL);
 
+    // Without a camera the GUI isn't drawn (see RenderingSystem::RenderCycle).
+    // OnGUI still runs, but the mouse is kept away from it: nothing hovers,
+    // presses or clicks what nobody can see
+    hiddenThisFrame = !SystemRegistry::GetSystem<RenderingSystem>()->HasActiveCamera();
+    if (hiddenThisFrame) {
+        mouse.position = Vector2(-1.0e6f, -1.0e6f);
+        mouse.down = false;
+        mouse.up = false;
+
+        // A slider dragged when the camera went away is let go, instead of
+        // following the far-away mouse to its minimum
+        context.ClearActive();
+    }
+
     inGUIPhase = true;
 }
 
@@ -66,6 +80,13 @@ void UISystem::EndFrame()
 
     context.EndFrame();
 
+    // A hidden GUI catches nothing: IsPointerOverUI must not answer for it
+    if (hiddenThisFrame) {
+        solidRects.clear();
+        solidSprites.clear();
+        solidSpriteList.Reset(Rect{ 0.0f, 0.0f, windowSize.x, windowSize.y });
+    }
+
     // IsPointerOverUI in the next frame's Update must see this frame's UI
     lastFrameSolidRects = solidRects;
     lastFrameSolidSprites = solidSprites;
@@ -74,6 +95,16 @@ void UISystem::EndFrame()
 void UISystem::Render()
 {
     renderer->Render(drawList, windowSize);
+}
+
+void UISystem::RenderMessage(std::string_view text)
+{
+    Rect screen { 0.0f, 0.0f, windowSize.x, windowSize.y };
+
+    messageList.Reset(screen);
+    messageList.AddText(ResolveFont(0), screen, text, Vector4(1.0f, 1.0f, 1.0f, 1.0f), TextAnchor::MiddleCenter);
+
+    renderer->Render(messageList, windowSize);
 }
 
 void UISystem::RenderSolid()

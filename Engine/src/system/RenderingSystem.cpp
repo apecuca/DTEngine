@@ -210,7 +210,9 @@ void RenderingSystem::RenderCycle()
 
     UISystem* uiSystem = SystemRegistry::GetSystem<UISystem>();
 
-    if (Camera::main != nullptr) {
+    const bool hasCamera = HasActiveCamera();
+
+    if (hasCamera) {
         // Constant for the whole frame — built once and shared by both passes
         const Matrix3 viewMat = Camera::main->GetViewMatrix();
         const Matrix3 projMat = Camera::main->GetProjectionMatrix();
@@ -222,13 +224,15 @@ void RenderingSystem::RenderCycle()
         RenderPass(solidFBO, RenderPassType::SOLID, viewMat, projMat);
     }
     else {
-        // Solid black screen when there is no camera
+        // Solid black screen when there is no camera (the message is drawn
+        // over it in the final pass). The whole window catches the mouse
         ClearPass(worldFBO, 0.0f, 0.0f, 0.0f, 1.0f);
         ClearPass(solidFBO, 1.0f, 0.0f, 0.0f, 1.0f);
     }
 
-    // UI SOLID STAMP (interactive UI catches the mouse instead of passing it through)
-    if (uiSystem != nullptr) {
+    // UI SOLID STAMP (interactive UI catches the mouse instead of passing it through).
+    // Without a camera the GUI is hidden, and the solid FBO is already all solid
+    if (hasCamera && uiSystem != nullptr) {
         glBindFramebuffer(GL_FRAMEBUFFER, solidFBO);
         uiSystem->RenderSolid();
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -243,9 +247,17 @@ void RenderingSystem::RenderCycle()
     glBindTexture(GL_TEXTURE_2D, worldFBT);
     glDrawArrays(GL_TRIANGLES, 0, 6);
 
-    // UI PASS (on top of the world, straight to the window, in pixels)
-    if (uiSystem != nullptr)
-        uiSystem->Render();
+    if (uiSystem != nullptr) {
+        if (hasCamera) {
+            // UI PASS (on top of the world, straight to the window, in pixels)
+            uiSystem->Render();
+        }
+        else {
+            // NO CAMERA: only the message over the black world. OnGUI still
+            // ran this frame, but its GUI is neither drawn nor interactive
+            uiSystem->RenderMessage("No camera available");
+        }
+    }
 
     window->SwapBuffers();
 }
@@ -424,6 +436,12 @@ int RenderingSystem::GetAnimationFramerate() const
 float RenderingSystem::GetFramesInTimeInterval(float time) const
 {
     return (time * (float)animationFramerate);
+}
+
+bool RenderingSystem::HasActiveCamera() const
+{
+    // A destroyed camera already cleared Camera::main (OnMarkedForDestruction)
+    return Camera::main != nullptr && Camera::main->enabled && Camera::main->gameObject.active;
 }
 
 bool RenderingSystem::IsPositionSolid(int x, int y, Vector2 size) const
