@@ -98,10 +98,20 @@ bool Window::IsRunning() const
 
 void Window::callback_framebufferSize(GLFWwindow* window, int newWidth, int newHeight)
 {
-	instance->width = newWidth + 1;
-	instance->height = newHeight + 1;
+    // Already the real framebuffer size: the + 1 of the creation (see the
+    // constructor) is part of it. Adding it again made GetSize() 1 px larger
+    // than the framebuffer, and IsPositionSolid read 1 px off in Y
+	instance->width = newWidth;
+	instance->height = newHeight;
 
 	glViewport(0, 0, instance->width, instance->height);
+
+    // The world and solid framebuffers follow the window, so the world is
+    // drawn at the new size and clicks still land on what's drawn. Skipped
+    // while minimized (0 x 0): they keep the last size until it comes back
+    RenderingSystem* rendering = SystemRegistry::GetSystem<RenderingSystem>();
+    if (rendering != nullptr && newWidth > 0 && newHeight > 0)
+        rendering->ResizeFramebuffers(newWidth, newHeight);
 }
 
 Vector2 Window::GetSize() const

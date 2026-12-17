@@ -4,6 +4,7 @@
 
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GUI.hpp>
+#include <DTEngine/GUILayout.hpp>
 #include <DTEngine/InputManager.hpp>
 #include <DTEngine/RenderingManager.hpp>
 #include <DTEngine/WorldManager.hpp>
@@ -170,9 +171,35 @@ public:
                                             greenTrack, orangeThumb);
         GUI::Label({ 1110, 559, 200, 30 }, "Estilo próprio: " + std::to_string((int)std::lround(customValue)));
 
+        // ---- ProgressBar ----
+        // Skin's look, animated (no text of its own: a Label beside it)
+        const float anim = 0.5f + 0.5f * std::sin(frame * 0.03f);
+        GUI::ProgressBar({ 880, 610, 220, 20 }, anim, 0.0f, 1.0f);
+        GUI::Label({ 1110, 605, 200, 30 }, std::to_string((int)std::lround(anim * 100)) + "%");
+
+        // Follows the Phase 4 volume slider
+        GUI::ProgressBar({ 880, 640, 220, 20 }, volume, 0.0f, 1.0f);
+        GUI::Label({ 1110, 635, 200, 30 }, "= Volume");
+
+        // The track's padding insets the fill: 6 px (green track) vs 0
+        GUI::ProgressBar({ 880, 670, 105, 20 }, anim, 0.0f, 1.0f, greenTrack, orangeFill);
+        GUI::ProgressBar({ 995, 670, 105, 20 }, anim, 0.0f, 1.0f, noPaddingTrack, orangeFill);
+
+        // Sprites: pill track and a 9-sliced fill that keeps its corners even almost empty
+        GUI::ProgressBar({ 880, 700, 220, 24 }, anim, 0.0f, 1.0f, spriteTrack, spriteFill);
+
+        // Inverted (min > max): full when the animated value is at 0
+        GUI::ProgressBar({ 880, 734, 220, 20 }, anim, 1.0f, 0.0f);
+
+        // Blocks like a widget: the right half of the button, under the bar, doesn't react
+        GUI::Button({ 1120, 730, 140, 36 }, "Sob a barra", [] { std::cout << "[DebugHud] Sob a barra\n"; });
+        GUI::ProgressBar({ 1190, 738, 140, 20 }, anim, 0.0f, 1.0f);
+
         // ---- Phase 5 ----
         // Button with a sprite per state, 9-sliced: the wide, the short and the
-        // tiny one (smaller than its borders) keep their rounded corners
+        // tiny one (smaller than its borders) keep their rounded corners. Widgets
+        // with sprites catch the mouse only on opaque pixels: the transparent
+        // corners let clicks through to the desktop
         GUI::Button({ 1420, 20, 200, 48 }, "Sprite", spriteButton, [] { std::cout << "[DebugHud] Sprite\n"; });
         GUI::Button({ 1630, 20, 80, 28 }, "Mini", spriteButton, [] { std::cout << "[DebugHud] Mini\n"; });
         GUI::Button({ 1720, 20, 16, 16 }, "", spriteButton, [] { std::cout << "[DebugHud] Tiny\n"; });
@@ -199,6 +226,111 @@ public:
 
         // Invalid sprite in a style: warns once and draws the style's colors
         GUI::Button({ 1420, 260, 200, 40 }, "Sprite 999", invalidSpriteButton, [] { std::cout << "[DebugHud] 999\n"; });
+
+        // ---- Phase 6 ----
+        // Area: a vertical layout from its corner, clipped to it. Items 4 px apart
+        GUI::Image({ 1420, 320, 300, 460 }, panel);
+        GUILayout::BeginArea({ 1420, 320, 300, 460 });
+        GUILayout::Label("GUILayout", titleStyle);                               // full width: centered title
+        GUILayout::Button("Largura cheia", [] { std::cout << "[DebugHud] Largura cheia\n"; });
+        GUILayout::Button("120 px", [] { std::cout << "[DebugHud] 120 px\n"; }, { .width = 120 });
+
+        // Row: a nested vertical (as wide as its widest button), a button and a
+        // toggle, each as wide as its text. The next row starts below the tallest
+        GUILayout::BeginHorizontal();
+        GUILayout::BeginVertical();
+        GUILayout::Button("Cima", [] { std::cout << "[DebugHud] Cima\n"; });
+        GUILayout::Button("Baixo longo", [] { std::cout << "[DebugHud] Baixo longo\n"; });
+        GUILayout::EndVertical();
+        GUILayout::Button("Lado", [] { std::cout << "[DebugHud] Lado\n"; });
+        layoutToggle = GUILayout::Toggle(layoutToggle, "Ligado");
+        GUILayout::EndHorizontal();
+
+        // Space, then a slider at its automatic size (120 px in a row) and its value
+        GUILayout::Space(10);
+        GUILayout::BeginHorizontal();
+        layoutSlider = GUILayout::HorizontalSlider(layoutSlider, 0.0f, 1.0f, { .id = "layoutSlider" });
+        GUILayout::Label(std::to_string((int)std::lround(layoutSlider * 100)) + "%");
+        GUILayout::EndHorizontal();
+        GUILayout::ProgressBar(layoutSlider, 0.0f, 1.0f);                       // full width, follows the slider
+
+        // Text that changes with a fixed id: keeps its click and hover
+        GUILayout::BeginHorizontal();
+        GUILayout::Button("Vida: " + std::to_string(layoutHp), [&] { layoutHp += 5; }, { .id = "vidaLayout" });
+        if (GUI::IsItemHovered("vidaLayout"))
+            GUILayout::Label("(mouse em cima)");
+        GUILayout::EndHorizontal();
+
+        // Phase 5 styles through the style overloads
+        GUILayout::Button("Sprite no layout", spriteButton, [] { std::cout << "[DebugHud] Sprite no layout\n"; });
+        layoutSpriteToggle = GUILayout::Toggle(layoutSpriteToggle, "Toggle sprite (layout)", spriteToggleBox, spriteCheck);
+        layoutSpriteSlider = GUILayout::HorizontalSlider(layoutSpriteSlider, 0.0f, 1.0f, spriteTrack, spriteThumb,
+                                                         { .id = "layoutSpriteSlider" });
+
+        // Taller than the room left: cut at the area's bottom edge (not drawn nor clickable below it)
+        GUILayout::Button("Cortado pela área", [] { std::cout << "[DebugHud] Cortado pela área\n"; }, { .height = 200 });
+        GUILayout::EndArea();
+
+        // No area: the layout starts at the corner of the current group
+        GUI::BeginGroup({ 1420, 790, 300, 40 });
+        GUILayout::BeginHorizontal();
+        GUILayout::Label("Sem área:");
+        GUILayout::Button("No canto do grupo", [] { std::cout << "[DebugHud] No canto do grupo\n"; });
+        GUILayout::EndHorizontal();
+        GUI::EndGroup();
+
+        // ---- Phase 7 ----
+        using namespace DTEngine::GUILiterals;
+
+        // Lower-right corner, 20 px in from both edges, with the panel behind it
+        const Rect score = GUI::Anchored(Anchor::LowerRight, 200, 40, { -20, -20 });
+        GUI::Image(score, panel);
+        GUI::Label(score, "Pontos: 10", titleStyle);
+
+        // 30% wide, full-height sidebar, toggled from above the score (it blocks the mouse while shown)
+        showSidebar = GUI::Toggle(GUI::Anchored(Anchor::LowerRight, 200, 30, { -20, -70 }), showSidebar,
+                                  "Barra lateral 30%");
+        if (showSidebar)
+            GUI::Image(GUI::Anchored(Anchor::MiddleLeft, 30_pct, 100_pct), Vector4(0.2f, 0.4f, 0.8f, 0.35f));
+
+        // Screen size, in the right margin
+        Vector2 screen = GUI::GetScreenSize();
+        GUI::Label(GUI::Anchored(Anchor::UpperRight, 170, 30, { -10, 320 }),
+                   "Tela: " + std::to_string((int)screen.x) + " x " + std::to_string((int)screen.y));
+
+        // Inside a group the container is the group: corners, a half-size
+        // centered panel and a button at half its width, 8 px above its bottom
+        GUI::BeginGroup(GUI::Anchored(Anchor::LowerCenter, 400, 160, { 0, -20 }));
+        GUI::Image(GUI::Anchored(Anchor::UpperLeft, 100_pct, 100_pct), panel);
+        GUI::Label(GUI::Anchored(Anchor::UpperLeft, 60, 24, { 4, 4 }), "UL");
+        GUI::Label(GUI::Anchored(Anchor::UpperRight, 30, 24, { -4, 4 }), "UR");
+        const Rect half = GUI::Anchored(Anchor::MiddleCenter, 50_pct, 50_pct);
+        GUI::Image(half, Vector4(0.25f, 0.25f, 0.30f, 0.95f));
+        GUI::Label(half, "50% x 50%", titleStyle);
+        GUI::Button(GUI::Anchored(Anchor::LowerCenter, 50_pct, 30, { 0, -8 }), "Metade da largura",
+                    [] { std::cout << "[DebugHud] Metade da largura\n"; });
+        GUI::EndGroup();
+
+        // Percentages in GUILayout: of the area's width, also inside a row.
+        // The area itself is anchored to the lower-left corner
+        const Rect percentArea = GUI::Anchored(Anchor::LowerLeft, 300, 210, { 20, -20 });
+        GUI::Image(percentArea, panel);
+        GUILayout::BeginArea(percentArea);
+        GUILayout::Label("GUILayout em %", titleStyle);
+        GUILayout::Button("50% da área", [] { std::cout << "[DebugHud] 50%\n"; }, { .width = 50_pct });
+        GUILayout::Button("Fixo 120 px", [] { std::cout << "[DebugHud] Fixo 120 px\n"; }, { .width = 120 });
+        GUILayout::BeginHorizontal();
+        GUILayout::Button("25%", [] { std::cout << "[DebugHud] 25%\n"; }, { .width = 25_pct });
+        GUILayout::Button("70%", [] { std::cout << "[DebugHud] 70%\n"; }, { .width = 70_pct });
+        GUILayout::EndHorizontal();
+
+        // A percentage where the group has no width: automatic, warned once
+        GUILayout::BeginHorizontal();
+        GUILayout::BeginVertical();
+        GUILayout::Button("Sem largura", [] { std::cout << "[DebugHud] Sem largura\n"; }, { .width = 50_pct });
+        GUILayout::EndVertical();
+        GUILayout::EndHorizontal();
+        GUILayout::EndArea();
     }
 
     // Loads the Phase 5 sprites (once per run: LoadWorld recreates this
@@ -226,6 +358,7 @@ public:
         spriteCheck = GUIStyle { .normalSprite = sprites.check };
         spriteTrack = GUIStyle { .normalSprite = sprites.track, .border = { 8, 0, 8, 0 } };
         spriteThumb = GUIStyle { .normalSprite = sprites.thumb };
+        spriteFill = GUIStyle { .normalSprite = sprites.button, .border = { 12, 12, 12, 12 } };
         invalidSpriteButton = GUI::GetSkin().button;
         invalidSpriteButton.normalSprite = 999;
     }
@@ -240,6 +373,13 @@ public:
 
         // Outside OnGUI: warns once and returns false
         GUI::IsItemHovered();
+
+        // GetScreenSize works in Update too: logs at start and after every resize
+        const Vector2 screen = GUI::GetScreenSize();
+        if (screen.x != lastScreenSize.x || screen.y != lastScreenSize.y) {
+            std::cout << "[DebugHud] GetScreenSize (Update): " << screen.x << " x " << screen.y << "\n";
+            lastScreenSize = screen;
+        }
 
 
         if (InputManager::GetKeyDown(DTK_ALPHA1))
@@ -286,6 +426,26 @@ private:
     float spriteSlider = 0.5f;
     GUIStyle spriteButton, normalOnlyButton, spriteToggleBox, spriteCheck, spriteTrack, spriteThumb;
     GUIStyle invalidSpriteButton;
+
+    // Phase 6: values of the GUILayout widgets
+    bool layoutToggle = false;
+    float layoutSlider = 0.25f;
+    int layoutHp = 100;
+    bool layoutSpriteToggle = false;
+    float layoutSpriteSlider = 0.75f;
+
+    // Phase 7
+    bool showSidebar = false;
+    Vector2 lastScreenSize;
+
+    // ProgressBar: an orange fill, a track without padding (the fill touches
+    // its edges) and a sprite fill (built in Start)
+    GUIStyle orangeFill { .normal = { 0.95f, 0.55f, 0.10f, 1.00f } };
+    GUIStyle noPaddingTrack {
+        .normal = { 0.08f, 0.08f, 0.10f, 0.90f },
+        .padding = 0.0f
+    };
+    GUIStyle spriteFill;
 };
 
 #endif

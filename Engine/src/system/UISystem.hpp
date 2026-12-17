@@ -4,6 +4,7 @@
 #include "system/InternalSystem.hpp"
 #include "ui/GUIContext.hpp"
 #include "ui/UIDrawList.hpp"
+#include "ui/UILayout.hpp"
 
 #include <DTEngine/GUIStyle.hpp>
 #include <DTEngine/Utils.hpp>
@@ -87,9 +88,52 @@ public:
     float HorizontalSlider(const Rect& rect, float value, float min, float max, std::string_view id,
                            const GUIStyle& sliderStyle, const GUIStyle& thumbStyle);
 
+    // Track with a fill from its left edge, inset by the track's padding.
+    // Not interactive (no ID), but blocks and catches the mouse like a widget
+    void ProgressBar(const Rect& rect, float value, float min, float max,
+                     const GUIStyle& trackStyle, const GUIStyle& fillStyle);
+
+    // Widgets with sprites catch the mouse (hover, click and the solid stamp)
+    // only on the opaque pixels of the sprite of their current state, 9-sliced
+    // as drawn; a part without a sprite catches it in its whole rect
+
     // Groups move the origin of what follows to the group's corner and clip it to the group
     void BeginGroup(const Rect& rect);
     void EndGroup();
+
+    // Window size: this frame's during the GUI phase, the Window's otherwise
+    Vector2 GetScreenSize() const;
+
+    // The current container in local coordinates: {0, 0, w, h} of the
+    // innermost group or area, or of the window
+    Rect GetContainer() const;
+
+    //
+    // Automatic layout (GUILayout). Automatic lengths are the content's size;
+    // percentages are of the current layout group's size. Rects come out
+    // local to the current group, ready for the elements above.
+    // Every group and area is a layout container of its own: GUILayout calls
+    // inside a BeginGroup lay out from the group's corner, and EndGroup
+    // drops that layout
+    //
+
+    // A group (offset and clip, like BeginGroup) with a vertical layout root
+    // filling it. Closed only by LayoutEndArea
+    void LayoutBeginArea(const Rect& rect);
+    void LayoutEndArea();
+
+    // width/height fix the group's size in its parent
+    void LayoutBeginGroup(bool horizontal, const GUILength& width, const GUILength& height);
+    void LayoutEndGroup(bool horizontal);
+
+    // Places the next item; contentSize is its natural size
+    Rect LayoutNextRect(const Vector2& contentSize, const GUILength& width, const GUILength& height);
+    void LayoutSpace(float pixels);
+
+    // Natural sizes of the widgets that aren't just their text (CalcSize)
+    Vector2 CalcToggleSize(std::string_view text, const GUIStyle& style);
+    Vector2 CalcSliderSize(const GUIStyle& thumbStyle);
+    Vector2 CalcProgressBarSize() const;
 
     //
     // State of the current component's OnGUI (reset for every component)
@@ -147,9 +191,15 @@ private:
     };
 
     // Hover, press and release of an interactive widget, shared by Button,
-    // Toggle and Slider. Also records the widget as the last item. Disabled
-    // widgets only block the mouse, like an Image. screenRect is in window pixels
-    ItemState BeginItem(const Rect& screenRect, GUIID id);
+    // Toggle and Slider. over: the mouse is on the widget's shape (see
+    // IsMouseOverPart). Also records the widget as the last item. Disabled
+    // widgets only block the mouse, like an Image
+    ItemState BeginItem(GUIID id, bool over);
+
+    // Hover and press as known before this frame's input (hover is resolved
+    // one frame late anyway): picks the sprite whose shape is hit-tested
+    // before BeginItem decides the frame's state. All false while disabled
+    ItemState PeekItem(GUIID id) const;
 
     // Which of a style's per-state looks (color or sprite) a widget shows
     enum class VisualState { Normal, Hover, Active };
@@ -165,14 +215,43 @@ private:
     int ResolveStyleSprite(const GUIStyle& style, VisualState state);
 
     // The state's sprite over rect (9-sliced by style.border), or its color
-    // when there's no sprite. Both pass through Tinted
+    // when there's no sprite. Both pass through Tinted. Drawing only: the
+    // widget makes the same part solid with AddSolidPart
     void DrawBackground(const Rect& rect, const GUIStyle& style, VisualState state);
+
+    // Mouse over one part of a widget (screenRect, in window pixels, inside
+    // the clip): on an opaque pixel of the sprite drawn over it (9-sliced by
+    // border), or anywhere in the rect when spriteIndex is -1
+    bool IsMouseOverPart(const Rect& screenRect, int spriteIndex, const GUIBorder& border);
+
+    // Makes the part catch the mouse, by the same rule: the sprite's opaque
+    // pixels (solid stamp and IsPointerOverUI), or the whole rect
+    void AddSolidPart(const Rect& screenRect, int spriteIndex, const GUIBorder& border);
 
     // color multiplied by the global color, and faded when disabled
     Vector4 Tinted(const Vector4& value) const;
 
     // Rect local to the current group, in window pixels
     Rect ToScreen(const Rect& rect) const;
+
+    // Pushes a group (window pixels) and its clip
+    void PushGroup(const Rect& screenRect, bool layoutArea);
+
+    // Pops the top group and its clip
+    void PopGroup();
+
+    // Layout entries that belong to the containers below the current one
+    // (the current group's layoutBase, 0 without groups)
+    std::size_t GetLayoutBase() const;
+
+    // Without an open layout in the current container, starts its implicit
+    // root: the container as a vertical layout, at its local (0, 0)
+    void EnsureLayoutRoot();
+
+    // A GUILayout length in pixels, or -1 (automatic) for the layout. A
+    // percentage of a size the group doesn't define falls back to automatic
+    // (warned once). Needs a layout root
+    float ResolveLayoutLength(const GUILength& length, bool horizontalAxis);
 
     // Resets what one OnGUI may change and must not leak into the next one
     void ResetScopeState();
@@ -197,6 +276,7 @@ private:
         int spriteIndex;
         Rect rect;
         Rect clip;
+        GUIBorder border;       // 9-slice as drawn; zero for a stretched Image
     };
 
     // Alpha of every texel of a sprite (row 0 = the image's bottom), for
@@ -210,9 +290,10 @@ private:
     // The sprite's mask, read from its texture the first time it's needed
     const AlphaMask& GetAlphaMask(int spriteIndex);
 
-    // Whether point falls on an opaque pixel of the sprite drawn over rect.
-    // Uses the same texel and rule as the ui_solid.frag stamp
-    bool IsSpriteOpaqueAt(int spriteIndex, const Rect& rect, const Vector2& point) const;
+    // Whether point falls on an opaque pixel of the sprite drawn over rect
+    // (9-sliced by border; zero = stretched). Uses the same texel and rule as
+    // the ui_solid.frag stamp
+    bool IsSpriteOpaqueAt(int spriteIndex, const Rect& rect, const GUIBorder& border, const Vector2& point) const;
 
     // Point inside the sprite's clip and rect, and on one of its opaque pixels
     bool IsOverSolidSprite(const SolidSprite& sprite, const Vector2& point) const;
@@ -280,7 +361,24 @@ private:
 
     // Open groups, in window pixels (the top one is the current origin and clip).
     // Empty between components
-    std::vector<Rect> groupStack;
+    struct GroupEntry
+    {
+        Rect rect;
+        bool layoutArea = false;    // opened by GUILayout::BeginArea, not GUI::BeginGroup
+
+        // Layout stack size when the group opened: the entries above it
+        // belong to this group's layout
+        std::size_t layoutBase = 0;
+    };
+    std::vector<GroupEntry> groupStack;
+
+    // GUILayout groups of the current OnGUI. Empty between components
+    UILayout layout;
+
+    // Natural size of a GUILayout slider: height, and minimum width (the
+    // width also fits at least 4 thumbs)
+    static constexpr float LAYOUT_SLIDER_HEIGHT = 20.0f;
+    static constexpr float LAYOUT_SLIDER_WIDTH = 120.0f;
 
     // Widgets without a key drawn so far in this scope (see ResolveID)
     std::uint32_t autoIdCounter = 0;

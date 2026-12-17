@@ -27,7 +27,9 @@ set(ENGINE_HEADERS
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/Font.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUIContext.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/NineSlice.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIDrawList.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UILayout.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIRenderer.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/Utf8.hpp
 )
@@ -73,7 +75,9 @@ set(ENGINE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/Font.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUI.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUIContext.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/GUILayout.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIDrawList.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UILayout.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/UIRenderer.cpp
 )
 

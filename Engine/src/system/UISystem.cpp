@@ -1,6 +1,7 @@
 #include "system/UISystem.hpp"
 
 #include "ui/Font.hpp"
+#include "ui/NineSlice.hpp"
 #include "ui/UIRenderer.hpp"
 #include "system/SystemRegistry.hpp"
 #include "system/RenderingSystem.hpp"
@@ -196,15 +197,31 @@ void UISystem::EndComponentScope()
                   << leftover << " PushID without PopID, restoring\n";
     }
 
-    if (!groupStack.empty()) {
-        std::cerr << "[GUI] OnGUI of '" << GetCurrentScopeName() << "' left "
-                  << groupStack.size() << " BeginGroup without EndGroup, restoring\n";
-
-        // Each open group pushed one clip rect
-        for (std::size_t i = 0; i < groupStack.size(); i++)
-            drawList.PopClipRect();
-        groupStack.clear();
+    std::size_t openLayoutGroups = layout.CountOpen(UILayout::Kind::Group);
+    if (openLayoutGroups > 0) {
+        std::cerr << "[GUI] OnGUI of '" << GetCurrentScopeName() << "' left " << openLayoutGroups
+                  << " GUILayout::BeginVertical/BeginHorizontal without End, restoring\n";
     }
+
+    // The implicit root needs no closing; areas do
+    std::size_t openAreas = layout.CountOpen(UILayout::Kind::Area);
+    if (openAreas > 0) {
+        std::cerr << "[GUI] OnGUI of '" << GetCurrentScopeName() << "' left " << openAreas
+                  << " GUILayout::BeginArea without EndArea, restoring\n";
+    }
+    layout.Reset();
+
+    // Areas are groups too, but were already reported above
+    std::size_t openGroups = (std::size_t)std::count_if(groupStack.begin(), groupStack.end(),
+                                                        [](const GroupEntry& group) { return !group.layoutArea; });
+    if (openGroups > 0) {
+        std::cerr << "[GUI] OnGUI of '" << GetCurrentScopeName() << "' left "
+                  << openGroups << " BeginGroup without EndGroup, restoring\n";
+    }
+
+    // Each open group pushed one clip rect
+    while (!groupStack.empty())
+        PopGroup();
 
     // Also drops the component's own ID pushed in BeginComponentScope
     context.TruncateIDStack(scopeIDStackBase - 1);
@@ -238,14 +255,12 @@ void UISystem::Image(const Rect& localRect, int spriteIndex, const Vector4& tint
 
     const Sprite& sprite = rendering->GetSprite(spriteIndex);
 
-    // Built before the hit-test below needs it (only the first time)
-    GetAlphaMask(spriteIndex);
-
     // An image on top of a widget hides it from the mouse, like it hides it
     // from the eye, but only on the opaque pixels of its texture; panels drawn
     // before their widgets don't get in the way. The tint's alpha doesn't
     // count: an invisible image still blocks
-    if (IsMouseOver(rect) && IsSpriteOpaqueAt(spriteIndex, rect, mouse.position))
+    const GUIBorder stretched {};
+    if (IsMouseOverPart(rect, spriteIndex, stretched))
         context.SetHoverCandidate(GUIContext::BLOCKING_ID);
 
     // stb_image loads images flipped (texture row 0 is the image's bottom),
@@ -256,13 +271,7 @@ void UISystem::Image(const Rect& localRect, int spriteIndex, const Vector4& tint
 
     // Solid where opaque: the same quad goes to the stamp of the solid FBO,
     // under the same clip, and is kept for IsPointerOverUI
-    const Rect& clip = drawList.GetCurrentClip();
-    solidSpriteList.PushClipRect(clip);
-    solidSpriteList.AddImage(sprite.texId, rect, uvTopLeft, uvBottomRight,
-                             Vector4(1.0f, 1.0f, 1.0f, 1.0f));
-    solidSpriteList.PopClipRect();
-
-    solidSprites.push_back(SolidSprite{ spriteIndex, rect, clip });
+    AddSolidPart(rect, spriteIndex, stretched);
 }
 
 bool UISystem::ButtonBehavior(const Rect& localRect, std::string_view text, std::string_view explicitId,
@@ -271,11 +280,15 @@ bool UISystem::ButtonBehavior(const Rect& localRect, std::string_view text, std:
     Rect rect = ToScreen(localRect);
     GUIID id = ResolveID(text, explicitId);
 
-    ItemState state = BeginItem(rect, id);
+    // Hit-tested by the shape of the sprite it's showing (the whole rect without one)
+    ItemState peek = PeekItem(id);
+    int peekSprite = ResolveStyleSprite(style, PressState(peek.hovered, peek.held));
+    ItemState state = BeginItem(id, IsMouseOverPart(rect, peekSprite, style.border));
 
-    DrawBackground(rect, style, PressState(state.hovered, state.held));
+    VisualState visual = PressState(state.hovered, state.held);
+    DrawBackground(rect, style, visual);
     DrawStyledText(rect, text, style);
-    AddSolidRect(rect);
+    AddSolidPart(rect, ResolveStyleSprite(style, visual), style.border);
 
     // Releasing outside the button cancels the click
     return state.released && state.hovered;
@@ -287,16 +300,32 @@ bool UISystem::Toggle(const Rect& localRect, bool value, std::string_view text, 
     Rect rect = ToScreen(localRect);
     GUIID id = ResolveID(text, explicitId);
 
-    // The whole rect (box and text) is clickable, like in Unity
-    ItemState state = BeginItem(rect, id);
+    // Square box at the left edge, vertically centered
+    float side = std::max(0.0f, std::min(rect.height - 2.0f * style.padding, rect.width));
+    Rect box { rect.x + style.padding, rect.y + (rect.height - side) * 0.5f, side, side };
+
+    // Without a box sprite the whole rect (box and text) is clickable, like
+    // in Unity. With one, only its opaque pixels (and the check's, when on):
+    // the text lets the mouse through
+    ItemState peek = PeekItem(id);
+    VisualState peekVisual = PressState(peek.hovered, peek.held);
+    int peekBox = ResolveStyleSprite(style, peekVisual);
+    int peekCheck = value ? ResolveStyleSprite(checkStyle, peekVisual) : -1;
+
+    bool over = false;
+    if (peekBox >= 0) {
+        over = IsMouseOverPart(box, peekBox, style.border)
+            || (peekCheck >= 0 && IsMouseOverPart(box, peekCheck, checkStyle.border));
+    }
+    else {
+        over = IsMouseOverPart(rect, -1, style.border);
+    }
+
+    ItemState state = BeginItem(id, over);
     if (state.released && state.hovered)
         value = !value;
 
     VisualState visual = PressState(state.hovered, state.held);
-
-    // Square box at the left edge, vertically centered
-    float side = std::max(0.0f, std::min(rect.height - 2.0f * style.padding, rect.width));
-    Rect box { rect.x + style.padding, rect.y + (rect.height - side) * 0.5f, side, side };
     DrawBackground(box, style, visual);
 
     // Shows the value after this frame's click, so the check never lags a frame.
@@ -318,7 +347,18 @@ bool UISystem::Toggle(const Rect& localRect, bool value, std::string_view text, 
     Rect textRect { textX, rect.y, std::max(0.0f, rect.x + rect.width - textX), rect.height };
     DrawStyledText(textRect, text, style);
 
-    AddSolidRect(rect);
+    // Solid by what's on screen now: the final state's sprites and value
+    int boxSprite = ResolveStyleSprite(style, visual);
+    if (boxSprite >= 0) {
+        AddSolidPart(box, boxSprite, style.border);
+
+        int checkSprite = value ? ResolveStyleSprite(checkStyle, visual) : -1;
+        if (checkSprite >= 0)
+            AddSolidPart(box, checkSprite, checkStyle.border);
+    }
+    else {
+        AddSolidRect(rect);
+    }
 
     return value;
 }
@@ -336,8 +376,6 @@ float UISystem::HorizontalSlider(const Rect& localRect, float value, float min, 
     float low = std::min(min, max);
     float high = std::max(min, max);
     value = std::clamp(value, low, high);
-
-    ItemState state = BeginItem(rect, id);
 
     // Square thumb, or with a sprite as tall as the slider and as wide as the
     // sprite's aspect ratio gives (a round thumb stays round)
@@ -362,6 +400,25 @@ float UISystem::HorizontalSlider(const Rect& localRect, float value, float min, 
         return travelStart + t * travel;
     };
 
+    auto ThumbRect = [&](float v) {
+        return Rect { ThumbCenter(v) - thumbWidth * 0.5f, rect.y + (rect.height - thumbHeight) * 0.5f,
+                      thumbWidth, thumbHeight };
+    };
+
+    // The track never looks pressed; the thumb does for the whole drag, even off the rect
+    auto TrackState = [](const ItemState& s) { return s.hovered ? VisualState::Hover : VisualState::Normal; };
+    auto ThumbState = [](const ItemState& s) {
+        return s.held ? VisualState::Active : s.hovered ? VisualState::Hover : VisualState::Normal;
+    };
+
+    // Hit-tested by the track and the thumb (at the incoming value), each by
+    // the shape of the sprite it's showing, or by its rect without one
+    ItemState peek = PeekItem(id);
+    bool over = IsMouseOverPart(rect, ResolveStyleSprite(sliderStyle, TrackState(peek)), sliderStyle.border)
+             || IsMouseOverPart(ThumbRect(value), ResolveStyleSprite(thumbStyle, ThumbState(peek)), thumbStyle.border);
+
+    ItemState state = BeginItem(id, over);
+
     if (state.activated) {
         // Grabbed by the thumb: keeps the grab point under the mouse instead of jumping
         float center = ThumbCenter(value);
@@ -375,28 +432,63 @@ float UISystem::HorizontalSlider(const Rect& localRect, float value, float min, 
         value = std::clamp(min + t * (max - min), low, high);
     }
 
-    // The track never looks pressed; the thumb does for the whole drag, even off the rect
-    DrawBackground(rect, sliderStyle, state.hovered ? VisualState::Hover : VisualState::Normal);
+    VisualState trackVisual = TrackState(state);
+    DrawBackground(rect, sliderStyle, trackVisual);
 
-    VisualState thumbVisual = state.held ? VisualState::Active
-                            : state.hovered ? VisualState::Hover
-                            : VisualState::Normal;
-    Rect thumb { ThumbCenter(value) - thumbWidth * 0.5f, rect.y + (rect.height - thumbHeight) * 0.5f,
-                 thumbWidth, thumbHeight };
+    VisualState thumbVisual = ThumbState(state);
+    Rect thumb = ThumbRect(value);
     DrawBackground(thumb, thumbStyle, thumbVisual);
 
-    AddSolidRect(rect);
+    AddSolidPart(rect, ResolveStyleSprite(sliderStyle, trackVisual), sliderStyle.border);
+    AddSolidPart(thumb, ResolveStyleSprite(thumbStyle, thumbVisual), thumbStyle.border);
 
     return value;
+}
+
+void UISystem::ProgressBar(const Rect& localRect, float value, float min, float max,
+                           const GUIStyle& trackStyle, const GUIStyle& fillStyle)
+{
+    Rect rect = ToScreen(localRect);
+
+    // min > max fills from the same side, by the inverted fraction (like the slider)
+    float t = (max == min) ? 0.0f : std::clamp((value - min) / (max - min), 0.0f, 1.0f);
+
+    // The track's padding insets the fill area (0 = the fill touches the edges)
+    float padding = std::max(0.0f, trackStyle.padding);
+    Rect area {
+        rect.x + padding,
+        rect.y + padding,
+        std::max(0.0f, rect.width - 2.0f * padding),
+        std::max(0.0f, rect.height - 2.0f * padding)
+    };
+    Rect fill { area.x, area.y, area.width * t, area.height };
+    bool hasFill = fill.width > 0.0f && fill.height > 0.0f;
+
+    // No states: only the normal look of each style
+    int trackSprite = ResolveStyleSprite(trackStyle, VisualState::Normal);
+    int fillSprite = hasFill ? ResolveStyleSprite(fillStyle, VisualState::Normal) : -1;
+
+    // Not interactive, but on top of what's under it, like an Image: blocks
+    // by the same shape a widget would catch the mouse with
+    bool over = IsMouseOverPart(rect, trackSprite, trackStyle.border)
+             || (hasFill && IsMouseOverPart(fill, fillSprite, fillStyle.border));
+    if (over)
+        context.SetHoverCandidate(GUIContext::BLOCKING_ID);
+
+    // A fill sprite is 9-sliced into the filled width, not cropped
+    DrawBackground(rect, trackStyle, VisualState::Normal);
+    if (hasFill)
+        DrawBackground(fill, fillStyle, VisualState::Normal);
+
+    AddSolidPart(rect, trackSprite, trackStyle.border);
+    if (hasFill)
+        AddSolidPart(fill, fillSprite, fillStyle.border);
 }
 
 void UISystem::BeginGroup(const Rect& localRect)
 {
     // Nested groups are local to their parent
-    Rect rect = ToScreen(localRect);
-
-    groupStack.push_back(rect);
-    drawList.PushClipRect(rect);
+    PushGroup(ToScreen(localRect), false);
 }
 
 void UISystem::EndGroup()
@@ -407,8 +499,167 @@ void UISystem::EndGroup()
         return;
     }
 
-    groupStack.pop_back();
-    drawList.PopClipRect();
+    // Closing an area would leave its layout root behind
+    if (groupStack.back().layoutArea) {
+        std::cerr << "[GUI] EndGroup would close a GUILayout::BeginArea in OnGUI of '"
+                  << GetCurrentScopeName() << "' (use GUILayout::EndArea), ignoring\n";
+        return;
+    }
+
+    // The group's own layout ends with it (its implicit root silently)
+    std::size_t openLayoutGroups = layout.PopTo(groupStack.back().layoutBase);
+    if (openLayoutGroups > 0) {
+        std::cerr << "[GUI] EndGroup in OnGUI of '" << GetCurrentScopeName() << "' with "
+                  << openLayoutGroups << " GUILayout::BeginVertical/BeginHorizontal still open, closing them\n";
+    }
+
+    PopGroup();
+}
+
+//
+// RESPONSIVENESS
+//
+
+Vector2 UISystem::GetScreenSize() const
+{
+    // In the GUI phase, the size every rect of this frame is laid out on
+    if (inGUIPhase)
+        return windowSize;
+
+    Window* window = Window::GetInstance();
+    return window ? window->GetSize() : Vector2(0.0f, 0.0f);
+}
+
+Rect UISystem::GetContainer() const
+{
+    if (!groupStack.empty()) {
+        const Rect& group = groupStack.back().rect;
+        return Rect { 0.0f, 0.0f, group.width, group.height };
+    }
+
+    Vector2 size = GetScreenSize();
+    return Rect { 0.0f, 0.0f, size.x, size.y };
+}
+
+//
+// LAYOUT
+//
+
+void UISystem::LayoutBeginArea(const Rect& localRect)
+{
+    Rect rect = ToScreen(localRect);
+    PushGroup(rect, true);
+
+    // Local to the area's group, like the rects inside a BeginGroup
+    layout.PushRoot(UILayout::Kind::Area, Rect { 0.0f, 0.0f, rect.width, rect.height });
+}
+
+void UISystem::LayoutEndArea()
+{
+    if (!layout.HasArea()) {
+        std::cerr << "[GUI] GUILayout::EndArea without a matching BeginArea in OnGUI of '"
+                  << GetCurrentScopeName() << "', ignoring\n";
+        return;
+    }
+
+    std::size_t openLayoutGroups = layout.PopArea();
+    if (openLayoutGroups > 0) {
+        std::cerr << "[GUI] GUILayout::EndArea in OnGUI of '" << GetCurrentScopeName() << "' with "
+                  << openLayoutGroups << " BeginVertical/BeginHorizontal still open, closing them\n";
+    }
+
+    // Every layout area has its group entry, and EndGroup never pops one, so
+    // the area's entry is in the stack: pops down to it, it included
+    std::size_t openGroups = 0;
+    while (!groupStack.empty()) {
+        bool area = groupStack.back().layoutArea;
+        PopGroup();
+
+        if (area)
+            break;
+        openGroups++;
+    }
+
+    if (openGroups > 0) {
+        std::cerr << "[GUI] GUILayout::EndArea in OnGUI of '" << GetCurrentScopeName() << "' with "
+                  << openGroups << " BeginGroup still open, closing them\n";
+    }
+}
+
+void UISystem::LayoutBeginGroup(bool horizontal, const GUILength& width, const GUILength& height)
+{
+    EnsureLayoutRoot();
+
+    // Percentages of the group it opens in
+    float w = ResolveLayoutLength(width, true);
+    float h = ResolveLayoutLength(height, false);
+    layout.BeginGroup(horizontal, w, h, skin.layoutSpacing);
+}
+
+void UISystem::LayoutEndGroup(bool horizontal)
+{
+    const char* endName = horizontal ? "EndHorizontal" : "EndVertical";
+
+    // Roots are never closed here (areas by EndArea, implicit roots by
+    // EndGroup or the end of OnGUI), nor groups of an outer container (a
+    // BeginVertical opened before the current BeginGroup)
+    if (layout.GetSize() <= GetLayoutBase() || layout.GetTopKind() != UILayout::Kind::Group) {
+        std::cerr << "[GUI] GUILayout::" << endName << " without a matching "
+                  << (horizontal ? "BeginHorizontal" : "BeginVertical") << " in OnGUI of '"
+                  << GetCurrentScopeName() << "', ignoring\n";
+        return;
+    }
+
+    if (layout.IsTopHorizontal() != horizontal) {
+        std::cerr << "[GUI] GUILayout::" << endName << " would close a "
+                  << (horizontal ? "BeginVertical" : "BeginHorizontal") << " in OnGUI of '"
+                  << GetCurrentScopeName() << "', ignoring\n";
+        return;
+    }
+
+    layout.EndGroup();
+}
+
+Rect UISystem::LayoutNextRect(const Vector2& contentSize, const GUILength& width, const GUILength& height)
+{
+    EnsureLayoutRoot();
+
+    float w = ResolveLayoutLength(width, true);
+    float h = ResolveLayoutLength(height, false);
+    return layout.Next(contentSize, w, h, skin.layoutSpacing);
+}
+
+void UISystem::LayoutSpace(float pixels)
+{
+    EnsureLayoutRoot();
+    layout.Space(pixels);
+}
+
+Vector2 UISystem::CalcToggleSize(std::string_view text, const GUIStyle& style)
+{
+    // As Toggle draws it: padding, the box (as tall as the text, so it fits
+    // rect height - 2 x padding), then the text with its padding on both sides
+    Vector2 textSize = CalcSize(text, style);
+    float side = std::max(0.0f, textSize.y - 2.0f * style.padding);
+
+    return Vector2(textSize.x + style.padding + side, textSize.y);
+}
+
+Vector2 UISystem::CalcSliderSize(const GUIStyle& thumbStyle)
+{
+    // The thumb as HorizontalSlider sizes it: square, or with a sprite as
+    // tall as the slider and as wide as its aspect ratio gives
+    float thumbWidth = LAYOUT_SLIDER_HEIGHT;
+
+    int thumbSprite = ResolveStyleSprite(thumbStyle, VisualState::Normal);
+    if (thumbSprite >= 0) {
+        const Sprite& sprite = SystemRegistry::GetSystem<RenderingSystem>()->GetSprite(thumbSprite);
+        float aspect = sprite.height > 0 ? (float)sprite.width / (float)sprite.height : 1.0f;
+        thumbWidth = LAYOUT_SLIDER_HEIGHT * aspect;
+    }
+
+    // Room for the thumb to travel
+    return Vector2(std::max(LAYOUT_SLIDER_WIDTH, 4.0f * thumbWidth), LAYOUT_SLIDER_HEIGHT);
 }
 
 bool UISystem::IsItemHovered() const
@@ -455,10 +706,20 @@ GUIID UISystem::ResolveID(std::string_view text, std::string_view explicitId)
     return id;
 }
 
-UISystem::ItemState UISystem::BeginItem(const Rect& screenRect, GUIID id)
+UISystem::ItemState UISystem::PeekItem(GUIID id) const
 {
     ItemState state;
-    bool over = IsMouseOver(screenRect);
+    if (!enabled)
+        return state;
+
+    state.hovered = context.IsHot(id);
+    state.held = context.GetActive() == id;
+    return state;
+}
+
+UISystem::ItemState UISystem::BeginItem(GUIID id, bool over)
+{
+    ItemState state;
 
     // Disabled: still on top of what's under it, but inert. Not kept alive,
     // so a widget disabled mid-drag is released at EndFrame
@@ -564,8 +825,56 @@ Rect UISystem::ToScreen(const Rect& rect) const
     if (groupStack.empty())
         return rect;
 
-    const Rect& group = groupStack.back();
+    const Rect& group = groupStack.back().rect;
     return Rect { rect.x + group.x, rect.y + group.y, rect.width, rect.height };
+}
+
+void UISystem::PushGroup(const Rect& screenRect, bool layoutArea)
+{
+    // Before an area pushes its root: the root belongs to the area
+    groupStack.push_back(GroupEntry { screenRect, layoutArea, layout.GetSize() });
+    drawList.PushClipRect(screenRect);
+}
+
+void UISystem::PopGroup()
+{
+    groupStack.pop_back();
+    drawList.PopClipRect();
+}
+
+std::size_t UISystem::GetLayoutBase() const
+{
+    return groupStack.empty() ? 0 : groupStack.back().layoutBase;
+}
+
+void UISystem::EnsureLayoutRoot()
+{
+    // An area always has its root; a group or the window get one on first use
+    if (layout.GetSize() > GetLayoutBase())
+        return;
+
+    // Local (0, 0) of the current container, as its rects are
+    layout.PushRoot(UILayout::Kind::ImplicitRoot, GetContainer());
+}
+
+float UISystem::ResolveLayoutLength(const GUILength& length, bool horizontalAxis)
+{
+    Vector2 available = layout.GetAvailableSize();
+    float size = horizontalAxis ? available.x : available.y;
+
+    if (length.unit == GUILength::Unit::Percent && size < 0.0f) {
+        const char* axis = horizontalAxis ? "width" : "height";
+        std::string scope = GetCurrentScopeName();
+        if (WarnOnce(std::string("GUILayout::UndefinedPercent:") + axis + ":" + scope)) {
+            std::cerr << "[GUI] GUILayout: percentage " << axis << " in OnGUI of '" << scope
+                      << "' inside a group without a defined " << axis
+                      << " (e.g. a vertical group in a horizontal one, without a width); using the automatic size\n";
+        }
+        return -1.0f;
+    }
+
+    // Automatic is -1 for the layout; so is a negative pixel size
+    return length.Resolve(size, -1.0f);
 }
 
 void UISystem::ResetScopeState()
@@ -574,6 +883,7 @@ void UISystem::ResetScopeState()
     enabled = true;
     lastItem = {};
     autoIdCounter = 0;
+    layout.Reset();
 }
 
 bool UISystem::IsMouseOver(const Rect& rect) const
@@ -586,6 +896,47 @@ void UISystem::AddSolidRect(const Rect& rect)
     Rect visible = drawList.GetCurrentClip().Intersect(rect);
     if (visible.width > 0.0f && visible.height > 0.0f)
         solidRects.push_back(visible);
+}
+
+bool UISystem::IsMouseOverPart(const Rect& screenRect, int spriteIndex, const GUIBorder& border)
+{
+    if (!IsMouseOver(screenRect))
+        return false;
+
+    if (spriteIndex < 0)
+        return true;
+
+    // Built before the test needs it (only the first time)
+    GetAlphaMask(spriteIndex);
+    return IsSpriteOpaqueAt(spriteIndex, screenRect, border, mouse.position);
+}
+
+void UISystem::AddSolidPart(const Rect& screenRect, int spriteIndex, const GUIBorder& border)
+{
+    if (spriteIndex < 0) {
+        AddSolidRect(screenRect);
+        return;
+    }
+
+    // The same sprite, 9-sliced as drawn, goes to the stamp of the solid FBO
+    // under the same clip (ui_solid.frag keeps only its opaque texels), and
+    // is kept for IsPointerOverUI
+    const Sprite& sprite = SystemRegistry::GetSystem<RenderingSystem>()->GetSprite(spriteIndex);
+    GetAlphaMask(spriteIndex);
+
+    const Rect& clip = drawList.GetCurrentClip();
+    solidSpriteList.PushClipRect(clip);
+    solidSpriteList.AddImageSliced(sprite.texId, screenRect, Vector2((float)sprite.width, (float)sprite.height),
+                                   border, Vector4(1.0f, 1.0f, 1.0f, 1.0f));
+    solidSpriteList.PopClipRect();
+
+    solidSprites.push_back(SolidSprite{ spriteIndex, screenRect, clip, border });
+}
+
+Vector2 UISystem::CalcProgressBarSize() const
+{
+    // Same natural size as a slider
+    return Vector2(LAYOUT_SLIDER_WIDTH, LAYOUT_SLIDER_HEIGHT);
 }
 
 void UISystem::DrawStyledText(const Rect& rect, std::string_view text, const GUIStyle& style)
@@ -640,7 +991,8 @@ const UISystem::AlphaMask& UISystem::GetAlphaMask(int spriteIndex)
     return it->second;
 }
 
-bool UISystem::IsSpriteOpaqueAt(int spriteIndex, const Rect& rect, const Vector2& point) const
+bool UISystem::IsSpriteOpaqueAt(int spriteIndex, const Rect& rect, const GUIBorder& border,
+                                const Vector2& point) const
 {
     auto it = alphaMasks.find(spriteIndex);
     if (it == alphaMasks.end() || it->second.alpha.empty() || rect.width <= 0.0f || rect.height <= 0.0f)
@@ -648,10 +1000,16 @@ bool UISystem::IsSpriteOpaqueAt(int spriteIndex, const Rect& rect, const Vector2
 
     const AlphaMask& mask = it->second;
 
-    // Same math as ui_solid.frag: the UV under the point, then the unfiltered
-    // texel. v is flipped because texture row 0 is the image's bottom
-    float u = (point.x - rect.x) / rect.width;
-    float v = 1.0f - (point.y - rect.y) / rect.height;
+    // Same math as ui_solid.frag over the quads AddImageSliced draws: the UV
+    // under the point, then the unfiltered texel. The grid already flips v
+    // (texture row 0 is the image's bottom)
+    SliceGrid grid;
+    if (!ComputeSliceGrid(rect, Vector2((float)mask.width, (float)mask.height), border, grid))
+        return false;
+
+    Vector2 uv = SliceUV(grid, point);
+    float u = uv.x;
+    float v = uv.y;
 
     int texelX = std::clamp((int)std::floor(u * mask.width), 0, mask.width - 1);
     int texelY = std::clamp((int)std::floor(v * mask.height), 0, mask.height - 1);
@@ -663,7 +1021,7 @@ bool UISystem::IsSpriteOpaqueAt(int spriteIndex, const Rect& rect, const Vector2
 bool UISystem::IsOverSolidSprite(const SolidSprite& sprite, const Vector2& point) const
 {
     return sprite.clip.Contains(point) && sprite.rect.Contains(point)
-        && IsSpriteOpaqueAt(sprite.spriteIndex, sprite.rect, point);
+        && IsSpriteOpaqueAt(sprite.spriteIndex, sprite.rect, sprite.border, point);
 }
 
 std::string UISystem::GetCurrentScopeName() const

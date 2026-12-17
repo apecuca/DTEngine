@@ -28,49 +28,13 @@ Game::Game()
 
     int firstIndex = WorldManager::RegisterWorld("First", []() {
         // Player
-        auto player = WorldManager::Instantiate();
-        auto debugHUD = player->AddComponent<DebugHud>();
-        /*
-        player->SetLayer("Player");
-        player->AddComponent<Rigidbody>();
-        player->AddComponent<BoxCollider>();
-        auto spr = player->AddComponent<SpriteRenderer>();
-        spr->color = Vector4(0.6f, 1.0f, 1.0f, 1.0f);
-        spr->renderOrder = 1;
-        auto SUPER = player->AddComponent<SuperComponent>();
-
-        // Enemy
-        auto enemy = WorldManager::Instantiate();
-        SUPER->AddRandomObject(enemy);
-        enemy->SetLayer("Enemy");
-        enemy->transform->SetPosition(Vector2(-2.0f, 2.0f));
-        enemy->AddComponent<SpriteRenderer>();
-        enemy->AddComponent<BoxCollider>();
-        auto eRb = enemy->AddComponent<Rigidbody>();
-        eRb->mass *= 10.0f;
-
-        // Ground
-        auto ground = WorldManager::Instantiate();
-        ground->SetLayer("Ground");
-        ground->transform->SetPosition(Vector2(0.0f, -4.0f));
-        ground->transform->SetScale(Vector2(10.0f, 1.0f));
-        auto s = ground->AddComponent<SpriteRenderer>();
-        auto r = ground->AddComponent<Rigidbody>();
-        auto b = ground->AddComponent<BoxCollider>();
-        s->color = Vector4(0.6f, 1.0f, 0.6f, 1.0f);
-        r->isKinematic = true;
-        r->gravityScale = 0.0f;
-
-        // Camera
-        auto cam = Camera::main->gameObject.AddComponent<CameraFollow>();
-        cam->SetTarget(player->transform);
-        */
+        auto obj = WorldManager::Instantiate();
+        obj->AddComponent<DebugHud>();
     });
 
     int secondIndex = WorldManager::RegisterWorld("Second", []() {
         // Player
         auto player = WorldManager::Instantiate();
-        auto debugHUD = player->AddComponent<DebugHud>();
         player->SetLayer("Player");
         player->AddComponent<Rigidbody>();
         player->AddComponent<BoxCollider>();
@@ -102,5 +66,5 @@ Game::Game()
         auto cam = Camera::main->gameObject.AddComponent<CameraFollow>();
     });
 
-    WorldManager::LoadWorld(firstIndex);
+    WorldManager::LoadWorld(secondIndex);
 }

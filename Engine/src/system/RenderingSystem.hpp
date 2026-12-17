@@ -54,6 +54,11 @@ public:
     
     bool IsPositionSolid(int x, int y, Vector2 size) const;
 
+    // Reallocates the world and solid framebuffer textures at the window's
+    // new size (from Window's framebuffer size callback). Does nothing before
+    // they exist
+    void ResizeFramebuffers(int width, int height);
+
     // A main camera exists, is enabled and its GameObject is active. Without
     // one, the frame is a black screen with a message and no GUI
     bool HasActiveCamera() const;
@@ -83,8 +88,8 @@ private:
     int animationFramerate = 24;
 
     // Frame Buffer Object, Frame Buffer Texture, Render Buffer Object
-    unsigned int worldFBO, worldFBT;
-    unsigned int solidFBO, solidFBT;
+    unsigned int worldFBO = 0, worldFBT = 0;
+    unsigned int solidFBO = 0, solidFBT = 0;
     std::unique_ptr<Shader> solidPassShader;
     unsigned int screenquadVAO, screenquadVBO;
     std::unique_ptr<Shader> screenShader;

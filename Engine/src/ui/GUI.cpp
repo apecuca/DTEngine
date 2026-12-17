@@ -3,6 +3,7 @@
 #include "system/SystemRegistry.hpp"
 #include "system/UISystem.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 using namespace DTEngine;
@@ -128,6 +129,21 @@ float GUI::HorizontalSlider(const Rect& rect, float value, float min, float max,
     return value;
 }
 
+void GUI::ProgressBar(const Rect& rect, float value, float min, float max)
+{
+    if (UISystem* ui = GetUIForCall("GUI::ProgressBar")) {
+        GUISkin& skin = ui->GetSkin();
+        ui->ProgressBar(rect, value, min, max, skin.progressBar, skin.progressBarFill);
+    }
+}
+
+void GUI::ProgressBar(const Rect& rect, float value, float min, float max,
+                      const GUIStyle& track, const GUIStyle& fill)
+{
+    if (UISystem* ui = GetUIForCall("GUI::ProgressBar"))
+        ui->ProgressBar(rect, value, min, max, track, fill);
+}
+
 //
 // GROUPS
 //
@@ -142,6 +158,45 @@ void GUI::EndGroup()
 {
     if (UISystem* ui = GetUIForCall("GUI::EndGroup"))
         ui->EndGroup();
+}
+
+//
+// RESPONSIVENESS
+//
+
+Vector2 GUI::GetScreenSize()
+{
+    // Not gated: meant to be read from Update too
+    UISystem* ui = SystemRegistry::GetSystem<UISystem>();
+    return ui ? ui->GetScreenSize() : Vector2(0.0f, 0.0f);
+}
+
+Rect GUI::Anchored(Anchor anchor, GUILength width, GUILength height, const Vector2& offset)
+{
+    // Not gated: pure math over the current container (the window outside OnGUI)
+    UISystem* ui = SystemRegistry::GetSystem<UISystem>();
+    Rect container = ui ? ui->GetContainer() : Rect {};
+
+    return Anchored(container, anchor, width, height, offset);
+}
+
+Rect GUI::Anchored(const Rect& parent, Anchor anchor, GUILength width, GUILength height,
+                   const Vector2& offset)
+{
+    // Automatic fills the container
+    float w = std::max(0.0f, width.Resolve(parent.width, parent.width));
+    float h = std::max(0.0f, height.Resolve(parent.height, parent.height));
+
+    // Column and row of the anchor in its 3 x 3 grid: 0, 0.5 or 1 of the container
+    int index = static_cast<int>(anchor);
+    float hx = (float)(index % 3) * 0.5f;
+    float vy = (float)(index / 3) * 0.5f;
+
+    // The rect's own point (same factors) lands on the container's
+    float anchorX = parent.x + parent.width * hx;
+    float anchorY = parent.y + parent.height * vy;
+
+    return Rect { anchorX - w * hx + offset.x, anchorY - h * vy + offset.y, w, h };
 }
 
 //

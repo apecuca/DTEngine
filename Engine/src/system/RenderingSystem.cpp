@@ -444,6 +444,23 @@ bool RenderingSystem::HasActiveCamera() const
     return Camera::main != nullptr && Camera::main->enabled && Camera::main->gameObject.active;
 }
 
+void RenderingSystem::ResizeFramebuffers(int width, int height)
+{
+    // The callback can only fire from glfwPollEvents, after Init, but stay safe
+    if (worldFBT == 0 || solidFBT == 0)
+        return;
+
+    // Same formats as ConfigPostProcessing. The FBOs keep their attachments:
+    // only the textures' storage changes
+    glBindTexture(GL_TEXTURE_2D, worldFBT);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+
+    glBindTexture(GL_TEXTURE_2D, solidFBT);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, width, height, 0, GL_RED, GL_UNSIGNED_BYTE, NULL);
+
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 bool RenderingSystem::IsPositionSolid(int x, int y, Vector2 size) const
 {
     unsigned char pixel = 0;

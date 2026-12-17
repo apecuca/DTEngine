@@ -1,6 +1,7 @@
 #include "ui/UIDrawList.hpp"
 
 #include "ui/Font.hpp"
+#include "ui/NineSlice.hpp"
 #include "ui/Utf8.hpp"
 
 #include <algorithm>
@@ -57,44 +58,16 @@ void UIDrawList::AddImage(unsigned int texId, const Rect& rect,
 void UIDrawList::AddImageSliced(unsigned int texId, const Rect& rect, const Vector2& texSize,
                                 const GUIBorder& border, const Vector4& color)
 {
-    if (texSize.x <= 0.0f || texSize.y <= 0.0f)
+    // Same grid as the hit-test of widget sprites (see NineSlice.hpp)
+    SliceGrid grid;
+    if (!ComputeSliceGrid(rect, texSize, border, grid))
         return;
-
-    float left = std::max(0.0f, border.left);
-    float right = std::max(0.0f, border.right);
-    float top = std::max(0.0f, border.top);
-    float bottom = std::max(0.0f, border.bottom);
-
-    // Borders keep their pixel size on screen, unless two of them don't fit
-    float screenLeft = left, screenRight = right;
-    if (left + right > rect.width && left + right > 0.0f) {
-        float scale = rect.width / (left + right);
-        screenLeft *= scale;
-        screenRight *= scale;
-    }
-
-    float screenTop = top, screenBottom = bottom;
-    if (top + bottom > rect.height && top + bottom > 0.0f) {
-        float scale = rect.height / (top + bottom);
-        screenTop *= scale;
-        screenBottom *= scale;
-    }
-
-    const float rectRight = rect.x + rect.width;
-    const float rectBottom = rect.y + rect.height;
-
-    const float xs[4] = { rect.x, rect.x + screenLeft, rectRight - screenRight, rectRight };
-    const float ys[4] = { rect.y, rect.y + screenTop, rectBottom - screenBottom, rectBottom };
-
-    // Texture row 0 is the image's bottom, so v runs from 1 (top) down to 0
-    const float us[4] = { 0.0f, left / texSize.x, 1.0f - right / texSize.x, 1.0f };
-    const float vs[4] = { 1.0f, 1.0f - top / texSize.y, bottom / texSize.y, 0.0f };
 
     // Zero-sized slices (zero borders) are dropped by AddQuad
     for (int row = 0; row < 3; row++) {
         for (int col = 0; col < 3; col++) {
-            Rect slice { xs[col], ys[row], xs[col + 1] - xs[col], ys[row + 1] - ys[row] };
-            AddQuad(texId, slice, Vector2(us[col], vs[row]), Vector2(us[col + 1], vs[row + 1]), color);
+            Rect slice { grid.xs[col], grid.ys[row], grid.xs[col + 1] - grid.xs[col], grid.ys[row + 1] - grid.ys[row] };
+            AddQuad(texId, slice, Vector2(grid.us[col], grid.vs[row]), Vector2(grid.us[col + 1], grid.vs[row + 1]), color);
         }
     }
 }

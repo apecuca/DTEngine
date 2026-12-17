@@ -10,8 +10,9 @@
 // Label and every widget have an overload taking the GUIStyle to use instead
 // of the skin's; it always comes last (before a Button's onClick).
 // Widgets draw their style's color per state, or its sprite per state when
-// it has one (9-sliced by GUIStyle::border); either way a widget catches the
-// mouse in its whole rect, not by the sprite's alpha
+// it has one (9-sliced by GUIStyle::border). With a sprite, a widget catches
+// the mouse (hover, clicks, click-through) only on the opaque pixels of the
+// sprite it's showing, like an Image; without one, in its whole rect
 //
 
 #include <DTEngine/GUIStyle.hpp>
@@ -99,7 +100,9 @@ public:
     // mark styled by GetSkin().toggleCheck. Returns the new value: !value on
     // the frame a click completes, value otherwise
     //     muted = GUI::Toggle({ 20, 60, 160, 30 }, muted, "Mudo");
-    // The whole rect is clickable. Identified like a Button (id, else text)
+    // The whole rect is clickable, unless the box has a sprite: then only the
+    // box's (and the check's) opaque pixels, and the text lets clicks through.
+    // Identified like a Button (id, else text)
     static bool Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id = {});
     static bool Toggle(const Rect& rect, bool value, std::string_view text, const GUIStyle& style);
     static bool Toggle(const Rect& rect, bool value, std::string_view text, std::string_view id,
@@ -126,6 +129,19 @@ public:
     static float HorizontalSlider(const Rect& rect, float value, float min, float max,
                                   std::string_view id, const GUIStyle& slider, const GUIStyle& thumb);
 
+    // Track over the rect, styled by GetSkin().progressBar, with a fill
+    // (GetSkin().progressBarFill) from its left edge as wide as
+    // (value - min) / (max - min) of the fill area, clamped to [0, 1]
+    // (min > max inverts it, like the slider). The track's padding insets the
+    // fill area. For health bars and the like: not interactive (no ID, no
+    // hover), but it blocks the widgets under it and catches the mouse like
+    // one. No text: draw a Label over it
+    //     GUI::ProgressBar(r, hp, 0.0f, maxHp);
+    //     GUI::Label(r, std::to_string(hp) + " / " + std::to_string(maxHp), centered);
+    static void ProgressBar(const Rect& rect, float value, float min, float max);
+    static void ProgressBar(const Rect& rect, float value, float min, float max,
+                            const GUIStyle& track, const GUIStyle& fill);
+
     //
     // Groups
     //
@@ -137,6 +153,30 @@ public:
     // EndGroup in the same OnGUI
     static void BeginGroup(const Rect& rect);
     static void EndGroup();
+
+    //
+    // Responsiveness. Rects are still pixels: these compute them from the
+    // window or group size every frame, so the UI follows a resize
+    //
+
+    // Size of the window in pixels. Valid anywhere (e.g. in Update)
+    static Vector2 GetScreenSize();
+
+    // Rect of width x height attached to the anchor point of the current
+    // container: the window, or {0, 0, w, h} of the innermost group or
+    // GUILayout area (local, like every rect inside it). Percentages are of
+    // the container's width or height; an automatic length fills it. offset
+    // moves the result in pixels (+x right, +y down: use negative values to
+    // move away from the right or bottom edge):
+    //     using namespace DTEngine::GUILiterals;
+    //     GUI::Label(GUI::Anchored(Anchor::LowerRight, 200, 40, { -20, -20 }), "Pontos: 10");
+    //     GUI::Image(GUI::Anchored(Anchor::MiddleLeft, 30_pct, 100_pct), panelColor);
+    // Valid anywhere; outside OnGUI the container is the window
+    static Rect Anchored(Anchor anchor, GUILength width, GUILength height, const Vector2& offset = {});
+
+    // Same, inside an explicit container (in the same coordinates as the result)
+    static Rect Anchored(const Rect& parent, Anchor anchor, GUILength width, GUILength height,
+                         const Vector2& offset = {});
 
     //
     // State. Applies to the elements drawn after the call, and goes back to
