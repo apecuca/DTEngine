@@ -2,6 +2,8 @@
 #define DTENGINE_ENGINE_H
 #pragma once
 
+#include <DTEngine/ApplicationManager.hpp>
+
 #include <iostream>
 #include <memory>
 
@@ -14,7 +16,9 @@ class SystemRegistry;
 class Engine
 {
 public:
-    Engine();
+    // info: product name (also the window title) and version, fixed for the
+    // whole run. Readable through ApplicationManager
+    explicit Engine(const ApplicationInfo& info = {});
     ~Engine();
 
 public:
@@ -27,8 +31,6 @@ private:
 
 private:
     std::unique_ptr<SystemRegistry> systemRegistry;
-
-    bool running;
 };
 }
 

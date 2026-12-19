@@ -98,6 +98,7 @@ private:
     void InternalUpdate();
     void InternalLateUpdate();
     void InternalOnGUI();
+    void InternalOnApplicationQuit();
 
     void ReceiveCollisionMessage(Collision& collision);
     void ReceiveSensorMessage(Collision& collision);

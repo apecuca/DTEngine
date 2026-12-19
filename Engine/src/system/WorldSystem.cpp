@@ -117,6 +117,12 @@ void WorldSystem::OnGUIActiveWorld()
     activeWorld->WorldOnGUI();
 }
 
+void WorldSystem::ApplicationQuitActiveWorld()
+{
+    if (activeWorld)
+        activeWorld->WorldOnApplicationQuit();
+}
+
 void WorldSystem::OnEndOfFrame()
 {
     // Apply a pending world swap here, after the frame's updates have unwound.

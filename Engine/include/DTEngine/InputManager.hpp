@@ -29,6 +29,8 @@ public:
     static bool GetKey(int key);
     static bool GetKeyDown(int key);
 
+    // DTK_* codes of every key and mouse button pressed or held this frame,
+    // in ascending order (mouse buttons first). The wheel is not included
     static std::vector<int> GetInput();
 
 private:

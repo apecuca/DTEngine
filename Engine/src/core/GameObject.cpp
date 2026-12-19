@@ -220,6 +220,19 @@ void GameObject::InternalOnGUI()
     });
 }
 
+void GameObject::InternalOnApplicationQuit()
+{
+    // Not ForEachEnabledComponent: disabled components get it too, so they
+    // can save their state. Same indexed loop over the initial count, since
+    // a callback may AddComponent
+    const std::size_t count = componentRefs.size();
+    for (std::size_t i = 0; i < count; i++) {
+        EntitySlotRef ref = componentRefs[i];
+        if (ref.IsLive())
+            static_cast<Component*>(ref.ptr)->OnApplicationQuit();
+    }
+}
+
 void GameObject::ReceiveCollisionMessage(Collision& collision)
 {
     // A callback may destroy this object: that marks every component, so

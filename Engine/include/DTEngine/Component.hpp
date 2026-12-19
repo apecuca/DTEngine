@@ -44,6 +44,12 @@ private:
     // Called right before the component is destroyed
     virtual void OnDestroy() {}
 
+    // Called once before the application quits (ApplicationManager::Quit()
+    // or the window being closed), before OnDestroy. Reaches every component
+    // of the active world, even disabled ones or on inactive objects, so it's
+    // the place to save state. Quit() and LoadWorld() do nothing here
+    virtual void OnApplicationQuit() {}
+
     virtual void OnCollisionEnter(Collision& collision) {};
     virtual void OnCollisionStay(Collision& collision) {};
     virtual void OnCollisionExit(Collision& collision) {};

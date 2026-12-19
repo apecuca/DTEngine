@@ -52,6 +52,9 @@ private:
     void FixedUpdateActiveWorld();
     void OnGUIActiveWorld();
 
+    // OnApplicationQuit on the active world, if any (Engine, after the loop)
+    void ApplicationQuitActiveWorld();
+
     // Applies a pending world load, if any (safe point only)
     void ProcessWorldLoad();
 

@@ -10,6 +10,7 @@
 #include "system/SystemRegistry.hpp"
 #include "system/PathSystem.hpp"
 #include "system/UISystem.hpp"
+#include "system/ApplicationSystem.hpp"
 #include "ui/Font.hpp"
 
 #include <glad/glad.h>
@@ -65,7 +66,10 @@ bool RenderingSystem::InitAndConfigWindow()
     glfwWindowHint(GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
 
     // Initialize main window
-    window = std::make_unique<DTEngine::Window>(400, 600, "DTEngine test");
+    // Titled after the product (ApplicationSystem is initialized before this one)
+    ApplicationSystem* app = SystemRegistry::GetSystem<ApplicationSystem>();
+    std::string title = app ? app->GetInfo().productName : std::string("DTEngine");
+    window = std::make_unique<DTEngine::Window>(400, 600, title);
     if (!window->winPtr)
         return false;
 

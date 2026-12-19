@@ -44,9 +44,9 @@ void PlayerInput::HandleInput()
     if (InputManager::GetKeyDown(DTK_SPACE) && p_movement->GetGrounded())
         shouldJump = true;
 
-    if (InputManager::GetMouseButtonDown(DTK_MOUSEL)) {
+    if (InputManager::GetMouseButtonDown(PlayerInput::playerSelectKey)) {
         Vector2 mousePos = Camera::main->ScreenToWorldPoint(InputManager::GetMousePosition());
-        if (PhysicsManager::OverlapBox(mousePos, Vector2(0.25f, 0.25f), playerLayer)) {
+        if (PhysicsManager::OverlapBox(mousePos, Vector2(0.5f, 0.5f), playerLayer)) {
             clickedPlayer = true;
         }
     }

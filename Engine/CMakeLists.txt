@@ -15,6 +15,7 @@ set(ENGINE_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/utils/InputUtils.hpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/InternalSystem.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/system/ApplicationSystem.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/PathSystem.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/RenderingSystem.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/SystemRegistry.hpp
@@ -35,6 +36,7 @@ set(ENGINE_HEADERS
 )
 
 set(ENGINE_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ApplicationManager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Component.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Engine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Entity.cpp
@@ -64,6 +66,7 @@ set(ENGINE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/physics/PhysicsManager.cpp
     
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/SystemRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/system/ApplicationSystem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/PathSystem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/RenderingSystem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/system/TimeSystem.cpp
@@ -118,6 +121,8 @@ target_link_libraries(${ENGINE_NAME}
     PRIVATE
         glad::glad
         glfw
+        # ShellExecuteW (ApplicationManager::OpenURL)
+        $<$<PLATFORM_ID:Windows>:shell32>
 )
 
 # ---- consumer helpers ----

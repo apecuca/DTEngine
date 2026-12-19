@@ -25,6 +25,9 @@ public:
 private:
     void HandleInput();
 
+public:
+    static constexpr int playerSelectKey = DTK_MOUSER;
+
 private:
     EntityHandle<PlayerMovement> p_movement;
 

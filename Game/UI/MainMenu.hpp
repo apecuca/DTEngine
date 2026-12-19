@@ -17,6 +17,7 @@ public:
 	void Awake() override;
 	void LateUpdate() override;
 	void OnGUI() override;
+	void OnApplicationQuit() override;
 
 	void SetPlayerInput(EntityHandle<PlayerInput>& component) { p_input = component; }
 

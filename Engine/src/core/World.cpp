@@ -179,3 +179,22 @@ void World::WorldOnGUI()
     ForEachActiveObject(objectRefs, objectRefs.size(),
         [](GameObject* obj) { obj->InternalOnGUI(); });
 }
+
+void World::WorldOnApplicationQuit()
+{
+    // Not ForEachActiveObject: inactive objects get it too, so they can
+    // save their state. Objects that never had their Awake (instantiated
+    // after this frame's WorldAwake) are skipped. Indexed over the initial
+    // count: a callback may Instantiate, which grows objectRefs
+    const std::size_t count = objectRefs.size();
+    for (std::size_t i = 0; i < count; i++) {
+        EntitySlotRef ref = objectRefs[i];
+        if (!ref.IsLive()) continue;
+
+        bool awoken = std::none_of(pendingAwake.begin(), pendingAwake.end(),
+            [&ref](const EntitySlotRef& pending) { return pending.ptr == ref.ptr; });
+
+        if (awoken)
+            static_cast<GameObject*>(ref.ptr)->InternalOnApplicationQuit();
+    }
+}

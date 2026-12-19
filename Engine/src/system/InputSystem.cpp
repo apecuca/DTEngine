@@ -269,7 +269,15 @@ std::vector<int> InputSystem::GetInput() const
 {
 	std::vector<int> input = {};
 
-	for (int i = 0; i < 256; i++) {
+	// Mouse buttons first: their indices are the DTK_MOUSEL/R/M codes
+	// (0, 1, 2). No clash with the keyboard below: vkey 0 is dropped in
+	// OnRawInput, and 1/2 (VK_LBUTTON/VK_RBUTTON) never come from it
+	for (int i = 0; i < (int)mButtonsQnty; i++) {
+		if (mButtonsPressedThisFrame[i] || mButtonsHeld[i])
+			input.push_back(i);
+	}
+
+	for (int i = 0; i < (int)keyboardKeysQnty; i++) {
 		if (keysPressedThisFrame[i] || keysHeld[i])
 			input.push_back(i);
 	}

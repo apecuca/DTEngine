@@ -10,6 +10,7 @@
 #include <DTEngine/TimeManager.hpp>
 #include <DTEngine/Camera.hpp>
 #include <DTEngine/WorldManager.hpp>
+#include <DTEngine/ApplicationManager.hpp>
 
 #include "../Player/PlayerInput.hpp"
 
@@ -37,7 +38,8 @@ void MainMenu::LateUpdate()
         if (!menuOpen)
             ToggleMenu(true);
     }
-    else if (InputManager::GetMouseButtonDown(DTK_MOUSEL) && menuOpen && !GUI::IsPointerOverUI())
+    else if ((InputManager::GetMouseButtonDown(DTK_MOUSEL) || InputManager::GetMouseButtonDown(DTK_MOUSER))
+        && menuOpen && !GUI::IsPointerOverUI())
         ToggleMenu(false);
 
     if (InputManager::GetKeyDown(DTK_ALPHA1))
@@ -61,7 +63,7 @@ void MainMenu::OnGUI()
     titleStyle.alignment = TextAnchor::MiddleCenter;
     GUILayout::Label("Menu", titleStyle);
 
-    GUILayout::Button("Close game", [] { std::cout << "Status\n"; });
+    GUILayout::Button("Close game", [] { ApplicationManager::Quit(); });
 
     GUILayout::EndVertical();
 
@@ -70,6 +72,12 @@ void MainMenu::OnGUI()
     GUI::Button(GUI::Anchored(Anchor::UpperRight, size.x, size.y, { size.x / 3, -size.y / 3 }), "X", [this] { ToggleMenu(false); });
 
     GUILayout::EndArea();
+}
+
+void MainMenu::OnApplicationQuit()
+{
+    std::cout << ApplicationManager::GetProductName() << " "
+              << ApplicationManager::GetVersion() << " quitting\n";
 }
 
 void MainMenu::ToggleMenu(bool value)

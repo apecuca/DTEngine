@@ -11,6 +11,7 @@
 #include "system/InputSystem.hpp"
 #include "system/PhysicsSystem.hpp"
 #include "system/UISystem.hpp"
+#include "system/ApplicationSystem.hpp"
 
 #include "GLFW/glfw3.h"
 #include <stdexcept>
@@ -24,15 +25,13 @@ Engine::~Engine()
     //
 }
 
-Engine::Engine()
+Engine::Engine(const ApplicationInfo& info)
 {
     // Internal stuff. Folder names are relative to the executable's dir and
     // must match the destinations of dtengine_setup_target (Engine/cmake/DTEngine.cmake)
     systemRegistry = std::make_unique<SystemRegistry>();
-    if (!systemRegistry->InitWorks("assets", "resources"))
+    if (!systemRegistry->InitWorks(info, "assets", "resources"))
         throw std::runtime_error("Failed to initialize internal systems");
-
-    running = true;
 }
 
 void Engine::Run()
@@ -44,6 +43,7 @@ void Engine::Run()
     InputSystem* sys_input = systemRegistry->GetSystem<InputSystem>();
     PhysicsSystem* sys_physics = systemRegistry->GetSystem<PhysicsSystem>();
     UISystem* sys_ui = systemRegistry->GetSystem<UISystem>();
+    ApplicationSystem* sys_app = systemRegistry->GetSystem<ApplicationSystem>();
 
     // Apply any world load requested before the loop started (e.g. from Game's
     // constructor). LoadWorld only marks the request as pending now.
@@ -93,6 +93,11 @@ void Engine::Run()
         sys_input->OnEndOfFrame();
     }
 
+    // Whatever ended the loop (Quit, window closed), IsQuitting is true from
+    // here on: OnApplicationQuit first, then OnDestroy as the world unloads
+    sys_app->BeginShutdown();
+    sys_world->ApplicationQuitActiveWorld();
+
     systemRegistry->UnloadEverything();
 }
 
@@ -101,8 +106,13 @@ bool Engine::ShouldStop()
     if (!systemRegistry->IsFullyWorking())
         return true;
 
-    if (running && systemRegistry->GetSystem<RenderingSystem>()->IsWindowRunning())
+    // Checked here, at the top of the loop, so the frame that called
+    // ApplicationManager::Quit() still runs to the end
+    if (systemRegistry->GetSystem<ApplicationSystem>()->IsQuitRequested())
+        return true;
+
+    if (systemRegistry->GetSystem<RenderingSystem>()->IsWindowRunning())
         return false;
-    
+
     return true;
 }
