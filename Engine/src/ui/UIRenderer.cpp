@@ -106,9 +106,20 @@ void UIRenderer::Draw(const UIDrawList& drawList, const Vector2& windowSize, Sha
     glEnable(GL_SCISSOR_TEST);
     glActiveTexture(GL_TEXTURE0);
 
+    // Text (font distance fields) and everything else share the shader; the
+    // uniform switches its mode, set only when it changes. Shaders without
+    // it (the solid stamp) ignore it
+    bool sdf = false;
+    drawShader.SetInt("sdf", 0);
+
     for (const UIDrawCmd& cmd : drawList.GetCommands())
     {
         SetScissor(cmd.clipRect, windowSize.y);
+
+        if (cmd.sdf != sdf) {
+            sdf = cmd.sdf;
+            drawShader.SetInt("sdf", sdf ? 1 : 0);
+        }
 
         glBindTexture(GL_TEXTURE_2D, cmd.texId != 0 ? cmd.texId : whiteTexId);
         glDrawElements(GL_TRIANGLES, (GLsizei)cmd.indexCount, GL_UNSIGNED_INT,

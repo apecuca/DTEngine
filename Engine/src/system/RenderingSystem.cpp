@@ -200,6 +200,11 @@ bool RenderingSystem::IsWindowRunning() const
     return window->IsRunning();
 }
 
+Vector2 RenderingSystem::GetWindowSize() const
+{
+    return window ? window->GetSize() : Vector2(0.0f, 0.0f);
+}
+
 void RenderingSystem::RenderCycle()
 {
     // Sort by renderOrder

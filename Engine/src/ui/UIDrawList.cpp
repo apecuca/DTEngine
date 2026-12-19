@@ -41,6 +41,8 @@ void UIDrawList::Reset(const Rect& windowRect)
 
     clipStack.clear();
     clipStack.push_back(windowRect);
+
+    breakBatch = false;
 }
 
 void UIDrawList::AddRectFilled(const Rect& rect, const Vector4& color)
@@ -72,17 +74,17 @@ void UIDrawList::AddImageSliced(unsigned int texId, const Rect& rect, const Vect
     }
 }
 
-void UIDrawList::AddText(const Font& font, const Rect& rect, std::string_view text,
+void UIDrawList::AddText(const Font& font, float size, const Rect& rect, std::string_view text,
                          const Vector4& color, TextAnchor anchor)
 {
-    if (text.empty())
+    if (text.empty() || size <= 0.0f)
         return;
 
     const float hFactor = HorizontalFactor(anchor);
     const float vFactor = VerticalFactor(anchor);
 
     // The block is placed by its full height, then each line by its own width
-    const float blockHeight = font.CalcTextSize(text).y;
+    const float blockHeight = font.CalcTextSize(text, size).y;
     const float blockTop = rect.y + (rect.height - blockHeight) * vFactor;
 
     std::size_t start = 0;
@@ -92,22 +94,22 @@ void UIDrawList::AddText(const Font& font, const Rect& rect, std::string_view te
         std::string_view line = text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start);
 
         // Line start and baseline on whole pixels keep the text sharp
-        float penX = std::round(rect.x + (rect.width - font.MeasureLine(line)) * hFactor);
-        float baselineY = std::round(blockTop + font.GetAscent() + lineIndex * font.GetLineHeight());
+        float penX = std::round(rect.x + (rect.width - font.MeasureLine(line, size)) * hFactor);
+        float baselineY = std::round(blockTop + font.GetAscent(size) + lineIndex * font.GetLineHeight(size));
 
         std::uint32_t previous = 0;
         std::size_t i = 0;
         std::uint32_t codepoint = 0;
         while (NextCodepoint(line, i, codepoint)) {
             // Kerning only between glyphs that exist, exactly like MeasureLine
-            float pen = penX + (previous != 0 ? font.GetKerning(previous, codepoint) : 0.0f);
+            float pen = penX + (previous != 0 ? font.GetKerning(previous, codepoint, size) : 0.0f);
 
             Font::GlyphQuad quad;
-            if (!font.BuildGlyphQuad(codepoint, pen, baselineY, quad))
+            if (!font.BuildGlyphQuad(codepoint, pen, baselineY, size, quad))
                 continue;   // no glyph (e.g. '\r'): skipped, the pen doesn't move
 
             // Spaces have an empty quad: AddQuad drops it, the pen still moved
-            AddQuad(font.GetTexId(), quad.rect, quad.uvTopLeft, quad.uvBottomRight, color);
+            AddQuad(font.GetTexId(), quad.rect, quad.uvTopLeft, quad.uvBottomRight, color, true);
             penX = pen;
             previous = codepoint;
         }
@@ -131,6 +133,32 @@ void UIDrawList::PopClipRect()
         clipStack.pop_back();
 }
 
+UIDrawList::Mark UIDrawList::GetMark()
+{
+    breakBatch = true;
+    return Mark{ commands.size(), static_cast<std::uint32_t>(indices.size()) };
+}
+
+void UIDrawList::MoveSinceMark(const Mark& from, const Mark& to)
+{
+    // Nothing added since from, or nothing between the marks to jump over
+    if (from.index == indices.size() || from.index == to.index)
+        return;
+
+    // Both marks are command boundaries (GetMark), so whole commands move:
+    // [to, from) were the contents, [from, end) the background
+    std::rotate(indices.begin() + to.index, indices.begin() + from.index, indices.end());
+    std::rotate(commands.begin() + (std::ptrdiff_t)to.command, commands.begin() + (std::ptrdiff_t)from.command,
+                commands.end());
+
+    // Same commands, new places in the index buffer
+    std::uint32_t offset = to.index;
+    for (std::size_t i = to.command; i < commands.size(); i++) {
+        commands[i].indexOffset = offset;
+        offset += commands[i].indexCount;
+    }
+}
+
 std::uint32_t UIDrawList::PackColor(const Vector4& color)
 {
     auto toByte = [](float channel) -> std::uint32_t {
@@ -141,7 +169,7 @@ std::uint32_t UIDrawList::PackColor(const Vector4& color)
 }
 
 void UIDrawList::AddQuad(unsigned int texId, const Rect& rect,
-                         const Vector2& uvTopLeft, const Vector2& uvBottomRight, const Vector4& color)
+                         const Vector2& uvTopLeft, const Vector2& uvBottomRight, const Vector4& color, bool sdf)
 {
     const Rect& clip = GetCurrentClip();
 
@@ -152,8 +180,11 @@ void UIDrawList::AddQuad(unsigned int texId, const Rect& rect,
 
     // Extend the last command when nothing changed, otherwise start a new one
     std::uint32_t firstIndex = static_cast<std::uint32_t>(indices.size());
-    if (commands.empty() || commands.back().texId != texId || commands.back().clipRect != clip)
-        commands.push_back(UIDrawCmd{ texId, clip, firstIndex, 0 });
+    if (breakBatch || commands.empty() || commands.back().texId != texId || commands.back().clipRect != clip
+        || commands.back().sdf != sdf) {
+        commands.push_back(UIDrawCmd{ texId, clip, firstIndex, 0, sdf });
+        breakBatch = false;
+    }
 
     std::uint32_t base = static_cast<std::uint32_t>(vertices.size());
     std::uint32_t packed = PackColor(color);

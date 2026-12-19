@@ -50,6 +50,7 @@ set(ENGINE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/external/stb_truetype.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/rendering/RenderingManager.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/rendering/ScreenManager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/rendering/Shader.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/rendering/Sprite.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/rendering/SpriteRenderer.cpp

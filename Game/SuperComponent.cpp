@@ -111,7 +111,7 @@ void SuperComponent::Update()
     //
 
     if (InputManager::GetKeyDown(DTK_ALPHA1))
-        WorldManager::LoadWorld("First");
+        WorldManager::LoadWorld(0);
 
     if (InputManager::GetKeyDown(DTK_ALPHA2))
         WorldManager::LoadWorld(1);
@@ -298,8 +298,10 @@ void SuperComponent::OnGUI()
         const float remaining = dashCooldown / DASH_COOLDOWN;
         GUI::Image(GUI::Anchored(Anchor::LowerCenter, 100_pct, Pct(remaining * 100.0f)), Vector4(0.0f, 0.0f, 0.0f, 0.6f));
     }
+    GUIStyle dashText = centeredText;
+    dashText.fontSize = 20.0f;
     GUI::Label(GUI::Anchored(Anchor::UpperLeft, 100_pct, 100_pct),
-               dashReady ? "DASH" : FormatSeconds(dashCooldown), centeredText);
+               dashReady ? "DASH" : FormatSeconds(dashCooldown), dashText);
     GUI::EndGroup();
     GUI::SetColor(Vector4(1.0f, 1.0f, 1.0f, 1.0f));
 
@@ -432,10 +434,13 @@ void SuperComponent::BuildHudStyles()
         .border = { 12, 12, 12, 12 }
     };
 
-    hudTitle = GUIStyle { .textColor = { 1.0f, 0.85f, 0.35f, 1.0f }, .alignment = TextAnchor::UpperLeft, .padding = 2.0f };
+    // Same font everywhere; titles and the money only ask for a bigger fontSize
+    hudTitle = GUIStyle { .fontSize = 26.0f, .textColor = { 1.0f, 0.85f, 0.35f, 1.0f }, .alignment = TextAnchor::UpperLeft,
+                          .padding = 2.0f };
     rowLabel = GUIStyle { .alignment = TextAnchor::MiddleLeft, .padding = 2.0f };
     centeredText = GUIStyle { .alignment = TextAnchor::MiddleCenter, .padding = 2.0f };
-    moneyStyle = GUIStyle { .textColor = { 1.0f, 0.85f, 0.35f, 1.0f }, .alignment = TextAnchor::MiddleLeft, .padding = 7.0f };
+    moneyStyle = GUIStyle { .fontSize = 24.0f, .textColor = { 1.0f, 0.85f, 0.35f, 1.0f }, .alignment = TextAnchor::MiddleLeft,
+                            .padding = 7.0f };
     tooltipStyle = GUIStyle { .alignment = TextAnchor::MiddleLeft, .padding = 6.0f };
 
     // Bars: a dark track whose 2 px padding frames the fill; the fill color comes per bar

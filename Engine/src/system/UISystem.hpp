@@ -120,10 +120,21 @@ public:
     // A group (offset and clip, like BeginGroup) with a vertical layout root
     // filling it. Closed only by LayoutEndArea
     void LayoutBeginArea(const Rect& rect);
+
+    // An area sized by its contents as measured on the last frame (see
+    // UILayout::PushMeasuredRoot), its pivot point placed at position (local
+    // to the current group). Keyed by explicitId, or by its order among the
+    // scope's automatic areas. Without a measure (first frame drawn) it's
+    // laid out with a zero-sized clip: measured, but invisible and inert
+    void LayoutBeginArea(const Vector2& position, Anchor pivot, std::string_view explicitId);
+
     void LayoutEndArea();
 
-    // width/height fix the group's size in its parent
-    void LayoutBeginGroup(bool horizontal, const GUILength& width, const GUILength& height);
+    // width/height fix the group's size in its parent. With a style (null =
+    // none), the group draws its normal look behind its contents and insets
+    // them by its padding
+    void LayoutBeginGroup(bool horizontal, const GUILength& width, const GUILength& height,
+                          const GUIStyle* style = nullptr);
     void LayoutEndGroup(bool horizontal);
 
     // Places the next item; contentSize is its natural size
@@ -234,8 +245,9 @@ private:
     // Rect local to the current group, in window pixels
     Rect ToScreen(const Rect& rect) const;
 
-    // Pushes a group (window pixels) and its clip
-    void PushGroup(const Rect& screenRect, bool layoutArea);
+    // Pushes a group (window pixels) and its clip: the group's rect, or with
+    // clip false the current clip again (the group only moves the origin)
+    void PushGroup(const Rect& screenRect, bool layoutArea, bool clip = true);
 
     // Pops the top group and its clip
     void PopGroup();
@@ -253,6 +265,32 @@ private:
     // (warned once). Needs a layout root
     float ResolveLayoutLength(const GUILength& length, bool horizontalAxis);
 
+    // A GUILayout group with a style, waiting for its End to know its rect
+    struct LayoutBackground
+    {
+        // Copied: the caller may pass a temporary style to Begin*
+        GUIStyle style;
+
+        // Where its contents started: the background is moved back here
+        UIDrawList::Mark mark;
+
+        // GUIContext hover serial at Begin, to tell whether a content took the mouse
+        std::uint32_t hoverSerial = 0;
+
+        // Layout stack size with the group open
+        std::size_t layoutDepth = 0;
+    };
+
+    // Draws a group's background over its final rect (window pixels), behind
+    // its contents, and makes it block and catch the mouse where nothing of
+    // its contents did
+    void DrawLayoutBackground(const LayoutBackground& background, const Rect& screenRect);
+
+    // Drops the backgrounds of groups the layout already closed without their
+    // End (left open inside an area or group that was closed); their contents
+    // stay drawn, without a background
+    void DropOrphanBackgrounds();
+
     // Resets what one OnGUI may change and must not leak into the next one
     void ResetScopeState();
 
@@ -263,12 +301,15 @@ private:
     void AddSolidRect(const Rect& rect);
 
     // Draws text inside the rect shrunk by the style's padding, placed by the
-    // style's alignment, in its font and text color
+    // style's alignment, in its font, font size and text color
     void DrawStyledText(const Rect& rect, std::string_view text, const GUIStyle& style);
 
     // The style's font, or the default font (0) when its index is invalid
     // (warned once per index)
     const Font& ResolveFont(int fontIndex);
+
+    // The style's text height, or the font's default size when it asks for none (<= 0)
+    static float ResolveFontSize(const GUIStyle& style, const Font& font);
 
     // A sprite drawn this frame, kept for hit-testing its opaque pixels
     struct SolidSprite
@@ -369,11 +410,25 @@ private:
         // Layout stack size when the group opened: the entries above it
         // belong to this group's layout
         std::size_t layoutBase = 0;
+
+        // Key of an automatically sized area (0 = any other group)
+        GUIID autoAreaId = 0;
     };
     std::vector<GroupEntry> groupStack;
 
     // GUILayout groups of the current OnGUI. Empty between components
     UILayout layout;
+
+    // Open GUILayout groups with a style, innermost last. Empty between components
+    std::vector<LayoutBackground> layoutBackgrounds;
+
+    // Natural size of each automatically sized area, as measured on the last
+    // frame and on this one. Areas not drawn in a frame are forgotten
+    std::unordered_map<GUIID, Vector2> autoAreaSizes;
+    std::unordered_map<GUIID, Vector2> autoAreaSizesThisFrame;
+
+    // Automatic areas without an id begun so far in this scope (their key)
+    std::uint32_t autoAreaCounter = 0;
 
     // Natural size of a GUILayout slider: height, and minimum width (the
     // width also fits at least 4 thumbs)

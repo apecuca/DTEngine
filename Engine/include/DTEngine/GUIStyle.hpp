@@ -83,6 +83,10 @@ struct GUIStyle
 
     // Font index from RenderingManager::LoadFont (0 = the engine's default font)
     int font = 0;
+
+    // Text height in pixels; any value works with the same font.
+    // 0 = the font's default size (the one given to LoadFont)
+    float fontSize = 0.0f;
     Vector4 textColor { 1.0f, 1.0f, 1.0f, 1.0f };
     TextAnchor alignment = TextAnchor::MiddleCenter;
 
@@ -162,6 +166,14 @@ struct GUISkin
     // Only normal (or normalSprite, 9-sliced into the filled width)
     GUIStyle progressBarFill {
         .normal = { 0.30f, 0.60f, 0.95f, 1.00f }
+    };
+
+    // Background of GUILayout::BeginVertical/BeginHorizontal(style), like
+    // Unity's GUI.skin.box. No states: only normal (or normalSprite, 9-sliced
+    // by border). The padding insets the group's contents
+    GUIStyle box {
+        .normal = { 0.10f, 0.10f, 0.12f, 0.85f },
+        .padding = 6.0f
     };
 
     // Pixels between consecutive GUILayout items (and groups), along the group's axis

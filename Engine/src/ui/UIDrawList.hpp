@@ -22,18 +22,19 @@ struct UIVertex
     std::uint32_t color;    // RGBA8, R in the lowest byte
 };
 
-// A run of indices drawn with one texture and one clip rect
+// A run of indices drawn with one texture, one clip rect and one shading mode
 struct UIDrawCmd
 {
     unsigned int texId;     // 0 = the renderer's white texture (solid fills)
     Rect clipRect;
     std::uint32_t indexOffset;
     std::uint32_t indexCount;
+    bool sdf;               // texture is a font distance field (see Font), not colors
 };
 
 // Geometry of one frame of immediate-mode GUI. Filled during OnGUI,
 // drawn by the UIRenderer, cleared at the next frame.
-// Consecutive quads with the same texture and clip merge into one command,
+// Consecutive quads with the same texture, clip and shading merge into one command,
 // so a typical HUD costs a handful of draw calls
 class UIDrawList
 {
@@ -55,15 +56,33 @@ public:
     void AddImageSliced(unsigned int texId, const Rect& rect, const Vector2& texSize,
                         const GUIBorder& border, const Vector4& color);
 
-    // UTF-8 text placed inside rect by anchor; '\n' starts a new line, each
-    // line aligned on its own. Text larger than the rect overflows it (only
-    // the current clip cuts it). Characters the font lacks are skipped
-    void AddText(const Font& font, const Rect& rect, std::string_view text,
+    // UTF-8 text, size pixels tall, placed inside rect by anchor; '\n' starts
+    // a new line, each line aligned on its own. Text larger than the rect
+    // overflows it (only the current clip cuts it). Characters the font lacks
+    // are skipped
+    void AddText(const Font& font, float size, const Rect& rect, std::string_view text,
                  const Vector4& color, TextAnchor anchor);
 
     // Clip rects nest: each new one is intersected with the current one
     void PushClipRect(const Rect& rect);
     void PopClipRect();
+
+    // A point in the draw order, between two commands
+    struct Mark
+    {
+        std::size_t command;
+        std::uint32_t index;
+    };
+
+    // The current end of the list. The next quad starts a new command, so a
+    // mark always falls between commands (see MoveSinceMark)
+    Mark GetMark();
+
+    // Moves everything added since from back to to (an earlier mark), so it's
+    // drawn before what was added between them. For a background known only
+    // after its contents (GUILayout groups with a style). Vertices stay where
+    // they are: only the indices and commands are reordered
+    void MoveSinceMark(const Mark& from, const Mark& to);
 
     // Area where drawing (and hit-testing) is visible right now
     const Rect& GetCurrentClip() const { return clipStack.back(); }
@@ -79,7 +98,7 @@ public:
 
 private:
     void AddQuad(unsigned int texId, const Rect& rect,
-                 const Vector2& uvTopLeft, const Vector2& uvBottomRight, const Vector4& color);
+                 const Vector2& uvTopLeft, const Vector2& uvBottomRight, const Vector4& color, bool sdf = false);
 
 private:
     std::vector<UIVertex> vertices;
@@ -88,6 +107,9 @@ private:
 
     // Never empty after Reset: the base entry is the whole window
     std::vector<Rect> clipStack;
+
+    // Set by GetMark: the next quad starts a new command instead of merging
+    bool breakBatch = false;
 };
 
 }

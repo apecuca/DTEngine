@@ -68,6 +68,29 @@ public:
     // start at its top-left corner, are clipped to it and stretch to its
     // width. Placed only by rect: doesn't take a place in the enclosing layout
     static void BeginArea(const Rect& rect);
+
+    // A vertical layout area sized by its contents: as big as they are (every
+    // item at its natural size), placed so that its pivot point lands on
+    // position. In a vertical group inside it, the items stretch to the
+    // widest one. For panels and menus whose size you don't want to compute:
+    //     GUILayout::BeginArea(menuPos, Anchor::LowerLeft);   // grows up and right
+    //     GUILayout::BeginVertical(GUI::GetSkin().box);
+    //     GUILayout::Label("Menu");
+    //     GUILayout::Button("Fechar", [&] { open = false; });
+    //     GUILayout::EndVertical();
+    //     GUILayout::EndArea();
+    // The size is measured from the previous frame: on the first frame the
+    // area is drawn (or drawn again after a frame without it) it's invisible
+    // and ignores the mouse while it's measured, and when its contents change
+    // size it takes one frame to follow. Percentage widths inside it fall
+    // back to automatic (they'd depend on the size they make up).
+    // Unlike the other areas and groups it doesn't clip its contents (it
+    // already fits them): GUI elements placed past its edges with
+    // GUI::Anchored, e.g. a close button over a corner, show and work.
+    // id is needed only when the number of these areas drawn in an OnGUI
+    // changes between frames; without one, each is known by its order
+    static void BeginArea(const Vector2& position, Anchor pivot, std::string_view id = {});
+
     static void EndArea();
 
     // Groups take the next place of the enclosing group as one item, as big
@@ -79,6 +102,17 @@ public:
     static void EndVertical();
     static void BeginHorizontal(const GUILayoutOptions& options = {});
     static void EndHorizontal();
+
+    // Same, with a background: the style's normal look (color, or normalSprite
+    // 9-sliced by border) fills the group's rect, drawn behind its contents,
+    // and its padding insets them on every side. options.width/height are
+    // the outer size, padding included. The background blocks and catches
+    // the mouse like a GUI::Image, except over its own widgets:
+    //     GUILayout::BeginVertical(GUI::GetSkin().box);
+    // Note: BeginVertical({}) is ambiguous between a style and options; use
+    // BeginVertical() for neither
+    static void BeginVertical(const GUIStyle& style, const GUILayoutOptions& options = {});
+    static void BeginHorizontal(const GUIStyle& style, const GUILayoutOptions& options = {});
 
     //
     // Elements (see GUI for what each one does and its styles)

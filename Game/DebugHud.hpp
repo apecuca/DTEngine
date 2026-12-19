@@ -1,5 +1,3 @@
-#ifndef INCLUDED_DEBUGHUD_H
-#define INCLUDED_DEBUGHUD_H
 #pragma once
 
 #include <DTEngine/Component.hpp>
@@ -331,6 +329,39 @@ public:
         GUILayout::EndVertical();
         GUILayout::EndHorizontal();
         GUILayout::EndArea();
+
+        // ---- Font size (SDF) ----
+        // One font (0) at six sizes, side by side, bottoms aligned. Each rect
+        // comes from CalcSize at its own size, so the panel fits them all
+        GUI::Image({ 20, 700, 720, 70 }, panel);
+        GUIStyle sized = GUI::GetSkin().label;
+        sized.alignment = TextAnchor::LowerLeft;
+        float sizedX = 20.0f;
+        for (float fontSize : { 10.0f, 14.0f, 18.0f, 24.0f, 36.0f, 56.0f }) {
+            sized.fontSize = fontSize;
+            const std::string text = "Ação " + std::to_string((int)fontSize);
+            const Vector2 textSize = GUI::CalcSize(text, sized);
+            GUI::Label({ sizedX, 700, textSize.x, 70 }, text, sized);
+            sizedX += textSize.x;
+        }
+
+        // Button with bigger text: same skin look, only fontSize changes
+        GUIStyle bigButton = GUI::GetSkin().button;
+        bigButton.fontSize = 28.0f;
+        GUI::Button({ 20, 778, 200, 52 }, "Grande", bigButton, [] { std::cout << "[DebugHud] Grande\n"; });
+
+        // CalcSize at 40 px: the panel fits the text exactly (plus the 6 px padding)
+        GUIStyle bigTitle = titleStyle;
+        bigTitle.fontSize = 40.0f;
+        const Vector2 bigSize = GUI::CalcSize("CalcSize 40", bigTitle);
+        GUI::Image({ 230, 778, bigSize.x, bigSize.y }, panel);
+        GUI::Label({ 230, 778, bigSize.x, bigSize.y }, "CalcSize 40", bigTitle);
+
+        // Size animated every frame between 16 and 64 px: scales smoothly, no new atlas
+        GUIStyle pulse = titleStyle;
+        pulse.alignment = TextAnchor::MiddleCenter;
+        pulse.fontSize = 40.0f + 24.0f * std::sin(frame * 0.05f);
+        GUI::Label({ 520, 778, 220, 60 }, "Pulso", pulse);
     }
 
     // Loads the Phase 5 sprites (once per run: LoadWorld recreates this
@@ -381,9 +412,8 @@ public:
             lastScreenSize = screen;
         }
 
-
         if (InputManager::GetKeyDown(DTK_ALPHA1))
-            WorldManager::LoadWorld("First");
+            WorldManager::LoadWorld(0);
 
         if (InputManager::GetKeyDown(DTK_ALPHA2))
             WorldManager::LoadWorld(1);
@@ -447,5 +477,3 @@ private:
     };
     GUIStyle spriteFill;
 };
-
-#endif

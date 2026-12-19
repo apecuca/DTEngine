@@ -33,6 +33,12 @@ void GUILayout::BeginArea(const Rect& rect)
         ui->LayoutBeginArea(rect);
 }
 
+void GUILayout::BeginArea(const Vector2& position, Anchor pivot, std::string_view id)
+{
+    if (UISystem* ui = GetUIForCall("GUILayout::BeginArea"))
+        ui->LayoutBeginArea(position, pivot, id);
+}
+
 void GUILayout::EndArea()
 {
     if (UISystem* ui = GetUIForCall("GUILayout::EndArea"))
@@ -61,6 +67,18 @@ void GUILayout::EndHorizontal()
 {
     if (UISystem* ui = GetUIForCall("GUILayout::EndHorizontal"))
         ui->LayoutEndGroup(true);
+}
+
+void GUILayout::BeginVertical(const GUIStyle& style, const GUILayoutOptions& options)
+{
+    if (UISystem* ui = GetUIForCall("GUILayout::BeginVertical"))
+        ui->LayoutBeginGroup(false, options.width, options.height, &style);
+}
+
+void GUILayout::BeginHorizontal(const GUIStyle& style, const GUILayoutOptions& options)
+{
+    if (UISystem* ui = GetUIForCall("GUILayout::BeginHorizontal"))
+        ui->LayoutBeginGroup(true, options.width, options.height, &style);
 }
 
 //

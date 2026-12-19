@@ -3,6 +3,7 @@
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GameObject.hpp>
 #include <DTEngine/EntityHandle.hpp>
+#include <DTEngine/Utils.hpp>
 
 using namespace DTEngine;
 
@@ -17,8 +18,10 @@ public:
     void FixedUpdate() override;
 
     void SetTarget(EntityHandle<Transform> target);
+    void SetOffset(Vector2 _offset);
 
 private:
     EntityHandle<Transform> followTarget;
 
+    Vector2 offset;
 };

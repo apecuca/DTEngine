@@ -3,6 +3,7 @@
 #include "ui/Utf8.hpp"
 
 #include "glad/glad.h"
+#include "stb_rect_pack.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -14,12 +15,16 @@ using namespace DTEngine;
 namespace
 {
 
-// Each glyph is rasterized at 2x2 its size and filtered down: sharper text
-// at fractional positions, at four times the atlas area
-constexpr unsigned int OVERSAMPLE = 2;
-
 // Atlas sizes tried in order until every glyph fits
 constexpr int ATLAS_SIZES[] = { 512, 1024, 2048 };
+
+// Empty texels between neighbouring fields, so linear filtering at a
+// glyph's border never picks up the next one
+constexpr int ATLAS_GAP = 1;
+
+// Field value on the outline: inside is above it, outside below. The GUI
+// shader (ui.frag) puts the edge at 0.5, i.e. this value / 255
+constexpr unsigned char SDF_ON_EDGE = 128;
 
 }
 
@@ -28,56 +33,77 @@ Font::~Font()
     glDeleteTextures(1, &texId);
 }
 
-Font::Font(std::vector<unsigned char> ttfData, float _pixelHeight) :
-    ttf(std::move(ttfData)), pixelHeight(_pixelHeight)
+Font::Font(std::vector<unsigned char> ttfData, float _defaultSize) :
+    ttf(std::move(ttfData)), defaultSize(_defaultSize)
 {
     const int offset = ttf.empty() ? -1 : stbtt_GetFontOffsetForIndex(ttf.data(), 0);
     if (offset < 0 || !stbtt_InitFont(&info, ttf.data(), offset))
         throw std::runtime_error("Font: not a usable TrueType font");
 
-    if (pixelHeight <= 0.0f)
-        throw std::runtime_error("Font: pixel height must be positive");
+    if (defaultSize <= 0.0f)
+        throw std::runtime_error("Font: default size must be positive");
 
-    // Same scale stbtt_PackFontRanges uses for a positive font size
-    scale = stbtt_ScaleForPixelHeight(&info, pixelHeight);
+    // ScaleForPixelHeight is linear in the size: keep the factor for 1 px
+    unitsToPixelsPerSize = stbtt_ScaleForPixelHeight(&info, 1.0f);
 
     int rawAscent = 0, rawDescent = 0, rawLineGap = 0;
     stbtt_GetFontVMetrics(&info, &rawAscent, &rawDescent, &rawLineGap);
-    ascent = rawAscent * scale;
-    descent = rawDescent * scale;
-    lineGap = rawLineGap * scale;
+    ascent = (float)rawAscent;
+    descent = (float)rawDescent;
+    lineGap = (float)rawLineGap;
 
-    // Characters the font lacks would be packed as its "missing" box: skip them instead
+    // Rasterize every distance field at the base size. The field falls from
+    // SDF_ON_EDGE on the outline to 0 at SDF_PADDING pixels outside it
+    const float baseScale = Scale(SDF_BASE_SIZE);
+    const float pixelDistScale = (float)SDF_ON_EDGE / (float)SDF_PADDING;
+
+    std::vector<std::vector<unsigned char>> fields(GLYPH_COUNT);
+    std::vector<stbrp_rect> rects;
+    rects.reserve(GLYPH_COUNT);
+
     for (std::size_t i = 0; i < GLYPH_COUNT; i++) {
-        std::uint32_t codepoint = (i < ASCII_COUNT) ? ASCII_FIRST + (std::uint32_t)i
-                                                    : LATIN1_FIRST + (std::uint32_t)(i - ASCII_COUNT);
-        hasGlyph[i] = stbtt_FindGlyphIndex(&info, (int)codepoint) != 0;
+        const int codepoint = (i < ASCII_COUNT) ? (int)(ASCII_FIRST + i)
+                                                : (int)(LATIN1_FIRST + (i - ASCII_COUNT));
+
+        // Characters the font lacks would come out as its "missing" box: skip them instead
+        if (stbtt_FindGlyphIndex(&info, codepoint) == 0)
+            continue;
+
+        Glyph& glyph = glyphs[i];
+        glyph.exists = true;
+
+        int advance = 0, leftSideBearing = 0;
+        stbtt_GetCodepointHMetrics(&info, codepoint, &advance, &leftSideBearing);
+        glyph.advance = advance;
+
+        int width = 0, height = 0, xoff = 0, yoff = 0;
+        unsigned char* field = stbtt_GetCodepointSDF(&info, baseScale, codepoint, SDF_PADDING, SDF_ON_EDGE,
+                                                     pixelDistScale, &width, &height, &xoff, &yoff);
+        if (field == nullptr)
+            continue;   // no shape (space): only the advance matters
+
+        fields[i].assign(field, field + (std::size_t)width * height);
+        stbtt_FreeSDF(field, nullptr);
+
+        glyph.width = width;
+        glyph.height = height;
+        glyph.xoff = (float)xoff;
+        glyph.yoff = (float)yoff;
+
+        stbrp_rect rect {};
+        rect.id = (int)i;
+        rect.w = (stbrp_coord)(width + ATLAS_GAP);
+        rect.h = (stbrp_coord)(height + ATLAS_GAP);
+        rects.push_back(rect);
     }
 
-    // Pack both ranges into the smallest atlas that holds them
-    std::vector<unsigned char> coverage;
+    // Pack the fields into the smallest atlas that holds them all
     for (int size : ATLAS_SIZES) {
-        coverage.assign((std::size_t)size * size, 0);
+        std::vector<stbrp_node> nodes((std::size_t)size);
+        stbrp_context packer;
+        stbrp_init_target(&packer, size, size, nodes.data(), (int)nodes.size());
 
-        stbtt_pack_context packer;
-        if (!stbtt_PackBegin(&packer, coverage.data(), size, size, 0, 1, nullptr))
-            continue;
-        stbtt_PackSetOversampling(&packer, OVERSAMPLE, OVERSAMPLE);
-
-        stbtt_pack_range ranges[2] = {};
-        ranges[0].font_size = pixelHeight;
-        ranges[0].first_unicode_codepoint_in_range = (int)ASCII_FIRST;
-        ranges[0].num_chars = (int)ASCII_COUNT;
-        ranges[0].chardata_for_range = glyphs.data();
-        ranges[1].font_size = pixelHeight;
-        ranges[1].first_unicode_codepoint_in_range = (int)LATIN1_FIRST;
-        ranges[1].num_chars = (int)LATIN1_COUNT;
-        ranges[1].chardata_for_range = glyphs.data() + ASCII_COUNT;
-
-        const int packed = stbtt_PackFontRanges(&packer, ttf.data(), 0, ranges, 2);
-        stbtt_PackEnd(&packer);
-
-        if (packed) {
+        if (stbrp_pack_rects(&packer, rects.data(), (int)rects.size())) {
             atlasWidth = atlasHeight = size;
             break;
         }
@@ -85,26 +111,32 @@ Font::Font(std::vector<unsigned char> ttfData, float _pixelHeight) :
 
     if (atlasWidth == 0)
         throw std::runtime_error("Font: glyphs don't fit a 2048x2048 atlas at "
-                                 + std::to_string(pixelHeight) + "px");
+                                 + std::to_string(SDF_BASE_SIZE) + "px");
 
-    // White with the coverage as alpha: the GUI shader (texture * color)
-    // draws text with the same path as images
-    std::vector<unsigned char> rgba(coverage.size() * 4);
-    for (std::size_t i = 0; i < coverage.size(); i++) {
-        rgba[i * 4 + 0] = 255;
-        rgba[i * 4 + 1] = 255;
-        rgba[i * 4 + 2] = 255;
-        rgba[i * 4 + 3] = coverage[i];
+    // Row 0 is the top of the atlas: UVs grow downwards like window pixels
+    std::vector<unsigned char> atlas((std::size_t)atlasWidth * atlasHeight, 0);
+    for (const stbrp_rect& rect : rects) {
+        Glyph& glyph = glyphs[(std::size_t)rect.id];
+        glyph.atlasX = (int)rect.x;
+        glyph.atlasY = (int)rect.y;
+
+        const std::vector<unsigned char>& field = fields[(std::size_t)rect.id];
+        for (int row = 0; row < glyph.height; row++)
+            std::copy_n(field.data() + (std::size_t)row * glyph.width, glyph.width,
+                        atlas.data() + (std::size_t)(glyph.atlasY + row) * atlasWidth + glyph.atlasX);
     }
 
     glGenTextures(1, &texId);
     glBindTexture(GL_TEXTURE_2D, texId);
-    // Linear: the oversampled glyphs rely on filtering
+    // Linear: the shader relies on the distance being interpolated between texels
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, atlasWidth, atlasHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    // One byte per texel: rows aren't 4-byte aligned in general
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, atlasWidth, atlasHeight, 0, GL_RED, GL_UNSIGNED_BYTE, atlas.data());
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
@@ -116,16 +148,17 @@ int Font::GlyphIndex(std::uint32_t codepoint) const
     else if (codepoint >= LATIN1_FIRST && codepoint < LATIN1_FIRST + LATIN1_COUNT)
         index = (int)(ASCII_COUNT + codepoint - LATIN1_FIRST);
 
-    return (index >= 0 && hasGlyph[index]) ? index : -1;
+    return (index >= 0 && glyphs[index].exists) ? index : -1;
 }
 
-float Font::GetKerning(std::uint32_t previous, std::uint32_t codepoint) const
+float Font::GetKerning(std::uint32_t previous, std::uint32_t codepoint, float size) const
 {
-    return stbtt_GetCodepointKernAdvance(&info, (int)previous, (int)codepoint) * scale;
+    return stbtt_GetCodepointKernAdvance(&info, (int)previous, (int)codepoint) * Scale(size);
 }
 
-float Font::MeasureLine(std::string_view line) const
+float Font::MeasureLine(std::string_view line, float size) const
 {
+    const float scale = Scale(size);
     float width = 0.0f;
     std::uint32_t previous = 0;
 
@@ -137,15 +170,15 @@ float Font::MeasureLine(std::string_view line) const
             continue;
 
         if (previous != 0)
-            width += GetKerning(previous, codepoint);
-        width += glyphs[index].xadvance;
+            width += stbtt_GetCodepointKernAdvance(&info, (int)previous, (int)codepoint) * scale;
+        width += glyphs[index].advance * scale;
         previous = codepoint;
     }
 
     return width;
 }
 
-Vector2 Font::CalcTextSize(std::string_view text) const
+Vector2 Font::CalcTextSize(std::string_view text, float size) const
 {
     if (text.empty())
         return Vector2(0.0f, 0.0f);
@@ -158,7 +191,7 @@ Vector2 Font::CalcTextSize(std::string_view text) const
         std::size_t end = text.find('\n', start);
         std::string_view line = text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start);
 
-        width = std::max(width, MeasureLine(line));
+        width = std::max(width, MeasureLine(line, size));
         lines++;
 
         if (end == std::string_view::npos)
@@ -167,25 +200,27 @@ Vector2 Font::CalcTextSize(std::string_view text) const
     }
 
     // Line spacing between lines; the last one only needs its glyph extent
-    float height = (lines - 1) * GetLineHeight() + (ascent - descent);
+    float height = (lines - 1) * GetLineHeight(size) + (GetAscent(size) - GetDescent(size));
     return Vector2(width, height);
 }
 
-bool Font::BuildGlyphQuad(std::uint32_t codepoint, float& penX, float baselineY, GlyphQuad& quad) const
+bool Font::BuildGlyphQuad(std::uint32_t codepoint, float& penX, float baselineY, float size, GlyphQuad& quad) const
 {
     int index = GlyphIndex(codepoint);
     if (index < 0)
         return false;
 
-    // Not snapped to whole pixels: the oversampled atlas handles fractional positions
-    float x = penX, y = baselineY;
-    stbtt_aligned_quad q;
-    stbtt_GetPackedQuad(glyphs.data(), atlasWidth, atlasHeight, index, &x, &y, &q, 0);
+    const Glyph& glyph = glyphs[index];
 
-    quad.rect = Rect{ q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0 };
-    quad.uvTopLeft = Vector2(q.s0, q.t0);
-    quad.uvBottomRight = Vector2(q.s1, q.t1);
+    // The field (padding included) scaled from the base size. Not snapped to
+    // whole pixels: the distance field renders fractional positions cleanly
+    const float k = size / SDF_BASE_SIZE;
+    quad.rect = Rect{ penX + glyph.xoff * k, baselineY + glyph.yoff * k, glyph.width * k, glyph.height * k };
 
-    penX = x;
+    const float invWidth = 1.0f / atlasWidth, invHeight = 1.0f / atlasHeight;
+    quad.uvTopLeft = Vector2(glyph.atlasX * invWidth, glyph.atlasY * invHeight);
+    quad.uvBottomRight = Vector2((glyph.atlasX + glyph.width) * invWidth, (glyph.atlasY + glyph.height) * invHeight);
+
+    penX += glyph.advance * Scale(size);
     return true;
 }

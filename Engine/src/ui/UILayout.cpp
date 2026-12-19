@@ -16,7 +16,20 @@ void UILayout::PushRoot(Kind kind, const Rect& area)
     stack.push_back(root);
 }
 
-void UILayout::BeginGroup(bool horizontal, float width, float height, float spacing)
+void UILayout::PushMeasuredRoot(float stretchWidth)
+{
+    Group root;
+    root.kind = Kind::Area;
+    root.horizontal = false;
+    root.origin = Vector2(0.0f, 0.0f);
+    root.definedWidth = stretchWidth;
+    root.widthIsMeasured = true;
+    root.definedHeight = -1.0f;
+
+    stack.push_back(root);
+}
+
+void UILayout::BeginGroup(bool horizontal, float width, float height, float spacing, float padding)
 {
     // Copied: push_back below may move the parent
     const Group parent = stack.back();
@@ -25,40 +38,63 @@ void UILayout::BeginGroup(bool horizontal, float width, float height, float spac
     Group group;
     group.kind = Kind::Group;
     group.horizontal = horizontal;
-    group.origin = NextPosition(parent, gap);
     group.fixedWidth = width;
     group.fixedHeight = height;
     group.startGap = gap;
+    group.padding = std::max(0.0f, padding);
+
+    // The contents start inside the padding
+    Vector2 outerOrigin = NextPosition(parent, gap);
+    group.origin = Vector2(outerOrigin.x + group.padding, outerOrigin.y + group.padding);
 
     // Inherits the width of a vertical parent (full width, like its items).
     // Inside a horizontal parent there's no width to inherit: a vertical
     // group there is as wide as its content, unless given a width
-    if (width >= 0.0f)
-        group.definedWidth = width;
-    else if (!parent.horizontal)
-        group.definedWidth = parent.definedWidth;
+    float outerWidth = -1.0f;
+    if (width >= 0.0f) {
+        outerWidth = width;
+    }
+    else if (!parent.horizontal) {
+        outerWidth = parent.definedWidth;
+        group.widthIsMeasured = parent.widthIsMeasured;
+    }
 
     // Only percentages read it, so it's simply passed down
-    group.definedHeight = height >= 0.0f ? height : parent.definedHeight;
+    float outerHeight = height >= 0.0f ? height : parent.definedHeight;
+
+    // The sizes above are the group's outside; its items get what's inside the padding
+    group.definedWidth = outerWidth >= 0.0f ? std::max(0.0f, outerWidth - 2.0f * group.padding) : -1.0f;
+    group.definedHeight = outerHeight >= 0.0f ? std::max(0.0f, outerHeight - 2.0f * group.padding) : -1.0f;
 
     stack.push_back(group);
 }
 
-void UILayout::EndGroup()
+Rect UILayout::EndGroup()
 {
     Group group = stack.back();
     stack.pop_back();
 
-    float width = group.content.x;
-    if (group.fixedWidth >= 0.0f)
-        width = group.fixedWidth;
-    else if (!group.horizontal && group.definedWidth >= 0.0f)
-        width = group.definedWidth;
+    const float insets = 2.0f * group.padding;
 
-    float height = group.fixedHeight >= 0.0f ? group.fixedHeight : group.content.y;
+    float width = group.content.x + insets;
+    float naturalWidth = group.natural.x + insets;
+    if (group.fixedWidth >= 0.0f) {
+        width = naturalWidth = group.fixedWidth;
+    }
+    else if (!group.horizontal && group.definedWidth >= 0.0f) {
+        // Stretched to the inherited width; its natural width is still its contents'
+        width = group.definedWidth + insets;
+    }
+
+    float height = group.content.y + insets;
+    float naturalHeight = group.natural.y + insets;
+    if (group.fixedHeight >= 0.0f)
+        height = naturalHeight = group.fixedHeight;
 
     // The gap was already paid when the group opened at the parent's cursor
-    Advance(stack.back(), group.startGap, Vector2(width, height));
+    Advance(stack.back(), group.startGap, Vector2(width, height), Vector2(naturalWidth, naturalHeight));
+
+    return Rect { group.origin.x - group.padding, group.origin.y - group.padding, width, height };
 }
 
 bool UILayout::HasArea() const
@@ -98,8 +134,9 @@ std::size_t UILayout::PopTo(std::size_t size)
 
 Vector2 UILayout::GetAvailableSize() const
 {
+    // A measured width depends on the items: a percentage of it would be circular
     const Group& group = stack.back();
-    return Vector2(group.definedWidth, group.definedHeight);
+    return Vector2(group.widthIsMeasured ? -1.0f : group.definedWidth, group.definedHeight);
 }
 
 std::size_t UILayout::CountOpen(Kind kind) const
@@ -122,8 +159,11 @@ Rect UILayout::Next(const Vector2& content, float width, float height, float spa
 
     float itemHeight = height >= 0.0f ? height : content.y;
 
+    // What it would take without the stretch
+    float naturalWidth = width >= 0.0f ? width : content.x;
+
     Vector2 position = NextPosition(group, gap);
-    Advance(group, gap, Vector2(itemWidth, itemHeight));
+    Advance(group, gap, Vector2(itemWidth, itemHeight), Vector2(naturalWidth, itemHeight));
 
     return Rect { position.x, position.y, itemWidth, itemHeight };
 }
@@ -133,11 +173,16 @@ void UILayout::Space(float pixels)
     // Not an item: the spacing before the next item still applies
     Group& group = stack.back();
     group.cursor += pixels;
+    group.naturalCursor += pixels;
 
-    if (group.horizontal)
+    if (group.horizontal) {
         group.content.x = std::max(group.content.x, group.cursor);
-    else
+        group.natural.x = std::max(group.natural.x, group.naturalCursor);
+    }
+    else {
         group.content.y = std::max(group.content.y, group.cursor);
+        group.natural.y = std::max(group.natural.y, group.naturalCursor);
+    }
 }
 
 Vector2 UILayout::NextPosition(const Group& group, float gap)
@@ -148,18 +193,27 @@ Vector2 UILayout::NextPosition(const Group& group, float gap)
     return Vector2(group.origin.x, group.origin.y + group.cursor + gap);
 }
 
-void UILayout::Advance(Group& group, float gap, const Vector2& size)
+void UILayout::Advance(Group& group, float gap, const Vector2& size, const Vector2& naturalSize)
 {
-    // Sum along the group's axis, maximum across it
+    // Sum along the group's axis, maximum across it; the same for the
+    // natural sizes, on their own cursor
     if (group.horizontal) {
         group.cursor += gap + size.x;
         group.content.x = std::max(group.content.x, group.cursor);
         group.content.y = std::max(group.content.y, size.y);
+
+        group.naturalCursor += gap + naturalSize.x;
+        group.natural.x = std::max(group.natural.x, group.naturalCursor);
+        group.natural.y = std::max(group.natural.y, naturalSize.y);
     }
     else {
         group.cursor += gap + size.y;
         group.content.y = std::max(group.content.y, group.cursor);
         group.content.x = std::max(group.content.x, size.x);
+
+        group.naturalCursor += gap + naturalSize.y;
+        group.natural.y = std::max(group.natural.y, group.naturalCursor);
+        group.natural.x = std::max(group.natural.x, naturalSize.x);
     }
 
     group.itemCount++;

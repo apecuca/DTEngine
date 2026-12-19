@@ -91,6 +91,11 @@ void UISystem::EndFrame()
     // IsPointerOverUI in the next frame's Update must see this frame's UI
     lastFrameSolidRects = solidRects;
     lastFrameSolidSprites = solidSprites;
+
+    // Automatic areas not drawn this frame are forgotten: when they come
+    // back, they're measured again instead of using a stale size
+    autoAreaSizes = std::move(autoAreaSizesThisFrame);
+    autoAreaSizesThisFrame.clear();
 }
 
 void UISystem::Render()
@@ -103,7 +108,8 @@ void UISystem::RenderMessage(std::string_view text)
     Rect screen { 0.0f, 0.0f, windowSize.x, windowSize.y };
 
     messageList.Reset(screen);
-    messageList.AddText(ResolveFont(0), screen, text, Vector4(1.0f, 1.0f, 1.0f, 1.0f), TextAnchor::MiddleCenter);
+    const Font& font = ResolveFont(0);
+    messageList.AddText(font, font.GetDefaultSize(), screen, text, Vector4(1.0f, 1.0f, 1.0f, 1.0f), TextAnchor::MiddleCenter);
 
     renderer->Render(messageList, windowSize);
 }
@@ -124,6 +130,9 @@ void UISystem::ResetState()
 
     lastFrameSolidRects.clear();
     lastFrameSolidSprites.clear();
+
+    autoAreaSizes.clear();
+    autoAreaSizesThisFrame.clear();
 }
 
 bool UISystem::IsPointerOverUI() const
@@ -210,6 +219,7 @@ void UISystem::EndComponentScope()
                   << " GUILayout::BeginArea without EndArea, restoring\n";
     }
     layout.Reset();
+    layoutBackgrounds.clear();
 
     // Areas are groups too, but were already reported above
     std::size_t openGroups = (std::size_t)std::count_if(groupStack.begin(), groupStack.end(),
@@ -512,6 +522,7 @@ void UISystem::EndGroup()
         std::cerr << "[GUI] EndGroup in OnGUI of '" << GetCurrentScopeName() << "' with "
                   << openLayoutGroups << " GUILayout::BeginVertical/BeginHorizontal still open, closing them\n";
     }
+    DropOrphanBackgrounds();
 
     PopGroup();
 }
@@ -554,6 +565,43 @@ void UISystem::LayoutBeginArea(const Rect& localRect)
     layout.PushRoot(UILayout::Kind::Area, Rect { 0.0f, 0.0f, rect.width, rect.height });
 }
 
+void UISystem::LayoutBeginArea(const Vector2& localPosition, Anchor pivot, std::string_view explicitId)
+{
+    // Not a widget: keyed apart from ResolveID, so it neither registers a
+    // widget ID nor shifts the automatic IDs of the scope's sliders
+    GUIID id = explicitId.empty()
+        ? context.GetID("##AutoArea" + std::to_string(autoAreaCounter++))
+        : context.GetID("##AutoArea:" + std::string(explicitId));
+
+    // Without last frame's measure, a zero size: the zero-sized clip hides
+    // everything inside and keeps the mouse away from it (drawing, hit-tests
+    // and the solid lists all respect the clip) while the layout measures it
+    auto it = autoAreaSizes.find(id);
+    bool measured = it != autoAreaSizes.end();
+    Vector2 size = measured ? it->second : Vector2(0.0f, 0.0f);
+
+    // The area's own pivot point lands on position (same factors as
+    // GUI::Anchored), on whole pixels so the text inside stays sharp
+    int index = static_cast<int>(pivot);
+    float hx = (float)(index % 3) * 0.5f;
+    float vy = (float)(index / 3) * 0.5f;
+    Rect local {
+        std::round(localPosition.x - size.x * hx),
+        std::round(localPosition.y - size.y * vy),
+        size.x, size.y
+    };
+
+    // Clipped only while it's measured (zero-sized clip: invisible and inert).
+    // Once measured it already fits its contents, so it doesn't clip: what's
+    // placed past its edges on purpose (e.g. a close button on a corner)
+    // shows and catches the mouse, under the enclosing clip
+    PushGroup(ToScreen(local), true, !measured);
+    groupStack.back().autoAreaId = id;
+
+    // Items stretch to last frame's natural width: the widest one sets it
+    layout.PushMeasuredRoot(measured ? size.x : -1.0f);
+}
+
 void UISystem::LayoutEndArea()
 {
     if (!layout.HasArea()) {
@@ -562,11 +610,20 @@ void UISystem::LayoutEndArea()
         return;
     }
 
+    // An automatic area closed with nothing left open records what its
+    // contents measured, for next frame's size. Left unbalanced, it records
+    // nothing and is measured again next frame
+    if (layout.GetTopKind() == UILayout::Kind::Area && !groupStack.empty()
+        && groupStack.back().layoutArea && groupStack.back().autoAreaId != 0) {
+        autoAreaSizesThisFrame[groupStack.back().autoAreaId] = layout.GetTopNaturalSize();
+    }
+
     std::size_t openLayoutGroups = layout.PopArea();
     if (openLayoutGroups > 0) {
         std::cerr << "[GUI] GUILayout::EndArea in OnGUI of '" << GetCurrentScopeName() << "' with "
                   << openLayoutGroups << " BeginVertical/BeginHorizontal still open, closing them\n";
     }
+    DropOrphanBackgrounds();
 
     // Every layout area has its group entry, and EndGroup never pops one, so
     // the area's entry is in the stack: pops down to it, it included
@@ -586,14 +643,23 @@ void UISystem::LayoutEndArea()
     }
 }
 
-void UISystem::LayoutBeginGroup(bool horizontal, const GUILength& width, const GUILength& height)
+void UISystem::LayoutBeginGroup(bool horizontal, const GUILength& width, const GUILength& height,
+                                const GUIStyle* style)
 {
     EnsureLayoutRoot();
 
     // Percentages of the group it opens in
     float w = ResolveLayoutLength(width, true);
     float h = ResolveLayoutLength(height, false);
-    layout.BeginGroup(horizontal, w, h, skin.layoutSpacing);
+
+    float padding = style ? std::max(0.0f, style->padding) : 0.0f;
+    layout.BeginGroup(horizontal, w, h, skin.layoutSpacing, padding);
+
+    // The rect is known only at the End: the background is drawn there and
+    // moved back behind the contents, to where they start now
+    if (style)
+        layoutBackgrounds.push_back(LayoutBackground{ *style, drawList.GetMark(), context.GetHoverSerial(),
+                                                      layout.GetSize() });
 }
 
 void UISystem::LayoutEndGroup(bool horizontal)
@@ -617,7 +683,46 @@ void UISystem::LayoutEndGroup(bool horizontal)
         return;
     }
 
-    layout.EndGroup();
+    std::size_t depth = layout.GetSize();
+    Rect localRect = layout.EndGroup();
+
+    // Only if this very group was begun with a style
+    if (!layoutBackgrounds.empty() && layoutBackgrounds.back().layoutDepth == depth) {
+        LayoutBackground background = std::move(layoutBackgrounds.back());
+        layoutBackgrounds.pop_back();
+
+        // Layout rects are local to the current group, like any GUI rect
+        DrawLayoutBackground(background, ToScreen(localRect));
+    }
+}
+
+void UISystem::DrawLayoutBackground(const LayoutBackground& background, const Rect& screenRect)
+{
+    const GUIStyle& style = background.style;
+
+    // No states, like the ProgressBar track: only the normal look
+    int spriteIndex = ResolveStyleSprite(style, VisualState::Normal);
+
+    // Drawn last, then moved behind the contents (to where they started)
+    UIDrawList::Mark contentsEnd = drawList.GetMark();
+    DrawBackground(screenRect, style, VisualState::Normal);
+    drawList.MoveSinceMark(contentsEnd, background.mark);
+
+    // Blocks what's under the group, like an Image, but never its contents:
+    // a content that took the mouse since Begin is above the background and
+    // keeps it. The serial tells, since hit-tests run in draw order
+    bool contentTookMouse = context.GetHoverSerial() != background.hoverSerial;
+    if (!contentTookMouse && IsMouseOverPart(screenRect, spriteIndex, style.border))
+        context.SetHoverCandidate(GUIContext::BLOCKING_ID);
+
+    // The solid stamp and IsPointerOverUI are unions: their order doesn't matter
+    AddSolidPart(screenRect, spriteIndex, style.border);
+}
+
+void UISystem::DropOrphanBackgrounds()
+{
+    while (!layoutBackgrounds.empty() && layoutBackgrounds.back().layoutDepth > layout.GetSize())
+        layoutBackgrounds.pop_back();
 }
 
 Rect UISystem::LayoutNextRect(const Vector2& contentSize, const GUILength& width, const GUILength& height)
@@ -829,11 +934,14 @@ Rect UISystem::ToScreen(const Rect& rect) const
     return Rect { rect.x + group.x, rect.y + group.y, rect.width, rect.height };
 }
 
-void UISystem::PushGroup(const Rect& screenRect, bool layoutArea)
+void UISystem::PushGroup(const Rect& screenRect, bool layoutArea, bool clip)
 {
     // Before an area pushes its root: the root belongs to the area
     groupStack.push_back(GroupEntry { screenRect, layoutArea, layout.GetSize() });
-    drawList.PushClipRect(screenRect);
+
+    // Always one clip entry per group, so PopGroup stays symmetric; without
+    // clipping it repeats the current clip
+    drawList.PushClipRect(clip ? screenRect : drawList.GetCurrentClip());
 }
 
 void UISystem::PopGroup()
@@ -868,7 +976,8 @@ float UISystem::ResolveLayoutLength(const GUILength& length, bool horizontalAxis
         if (WarnOnce(std::string("GUILayout::UndefinedPercent:") + axis + ":" + scope)) {
             std::cerr << "[GUI] GUILayout: percentage " << axis << " in OnGUI of '" << scope
                       << "' inside a group without a defined " << axis
-                      << " (e.g. a vertical group in a horizontal one, without a width); using the automatic size\n";
+                      << " (e.g. a vertical group in a horizontal one, without a width, or an area sized by"
+                      << " its contents); using the automatic size\n";
         }
         return -1.0f;
     }
@@ -883,7 +992,9 @@ void UISystem::ResetScopeState()
     enabled = true;
     lastItem = {};
     autoIdCounter = 0;
+    autoAreaCounter = 0;
     layout.Reset();
+    layoutBackgrounds.clear();
 }
 
 bool UISystem::IsMouseOver(const Rect& rect) const
@@ -953,7 +1064,8 @@ void UISystem::DrawStyledText(const Rect& rect, std::string_view text, const GUI
         std::max(0.0f, rect.height - 2.0f * style.padding)
     };
 
-    drawList.AddText(ResolveFont(style.font), inner, text, Tinted(style.textColor), style.alignment);
+    const Font& font = ResolveFont(style.font);
+    drawList.AddText(font, ResolveFontSize(style, font), inner, text, Tinted(style.textColor), style.alignment);
 }
 
 const Font& UISystem::ResolveFont(int fontIndex)
@@ -969,9 +1081,15 @@ const Font& UISystem::ResolveFont(int fontIndex)
     return rendering->GetFont(0);
 }
 
+float UISystem::ResolveFontSize(const GUIStyle& style, const Font& font)
+{
+    return style.fontSize > 0.0f ? style.fontSize : font.GetDefaultSize();
+}
+
 Vector2 UISystem::CalcSize(std::string_view text, const GUIStyle& style)
 {
-    Vector2 size = ResolveFont(style.font).CalcTextSize(text);
+    const Font& font = ResolveFont(style.font);
+    Vector2 size = font.CalcTextSize(text, ResolveFontSize(style, font));
     return Vector2(size.x + 2.0f * style.padding, size.y + 2.0f * style.padding);
 }
 

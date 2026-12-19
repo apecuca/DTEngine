@@ -29,6 +29,9 @@ public:
     // Returns if the main window is still running
     bool IsWindowRunning() const;
 
+    // Size of the main window in pixels ({0, 0} if there's no window)
+    Vector2 GetWindowSize() const;
+
     void AddRenderSource(SpriteRenderer* spr);
     void RemoveRenderSource(SpriteRenderer* spr);
 

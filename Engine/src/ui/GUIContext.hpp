@@ -53,7 +53,11 @@ public:
     // the candidate in draw order, so the last drawn (topmost) one wins
     //
 
-    void SetHoverCandidate(GUIID id) { hoverCandidate = id; }
+    void SetHoverCandidate(GUIID id) { hoverCandidate = id; hoverSerial++; }
+
+    // Changes on every SetHoverCandidate: compared across a span of calls, it
+    // tells whether anything drawn in between claimed the mouse
+    std::uint32_t GetHoverSerial() const { return hoverSerial; }
     bool IsHot(GUIID id) const { return id != 0 && id == hotIdLastFrame; }
 
     GUIID GetActive() const { return activeId; }
@@ -84,6 +88,7 @@ private:
 
     GUIID hotIdLastFrame = 0;
     GUIID hoverCandidate = 0;
+    std::uint32_t hoverSerial = 0;
     GUIID activeId = 0;
     bool activeIdAlive = false;
 
