@@ -367,16 +367,8 @@ public:
     // Loads the Phase 5 sprites (once per run: LoadWorld recreates this
     // component, and sprites are never unloaded) and builds their styles
     void Start() override {
-        struct UISprites { int button, buttonHover, buttonActive, toggleBox, check, track, thumb; };
-        static const UISprites sprites {
-            RenderingManager::LoadSprite("ui/button.png", 100.0f),
-            RenderingManager::LoadSprite("ui/button_hover.png", 100.0f),
-            RenderingManager::LoadSprite("ui/button_active.png", 100.0f),
-            RenderingManager::LoadSprite("ui/toggle_box.png", 100.0f),
-            RenderingManager::LoadSprite("ui/check.png", 100.0f),
-            RenderingManager::LoadSprite("ui/track.png", 100.0f),
-            RenderingManager::LoadSprite("ui/thumb.png", 100.0f)
-        };
+        struct UISprites { int button = 3, buttonHover = 4, buttonActive = 5, toggleBox = 6, check = 7, track = 8, thumb = 9; };
+        static const UISprites sprites;
 
         spriteButton = GUIStyle {
             .normalSprite = sprites.button,

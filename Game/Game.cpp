@@ -8,10 +8,13 @@
 #include <DTEngine/PhysicsManager.hpp>
 #include <DTEngine/Camera.hpp>
 #include <DTEngine/ScreenManager.hpp>
+#include <DTEngine/BoxCollider.hpp>
+#include <DTEngine/Rigidbody.hpp>
 
 #include "Player/PlayerMovement.hpp"
 #include "Player/PlayerInput.hpp"
-#include "SuperComponent.hpp"
+#include "Player/PlayerAnimation.hpp"
+#include "Player/PlayerBrain.hpp"
 #include "CameraFollow.hpp"
 #include "DebugHud.hpp"
 #include "UI/MainMenu.hpp"
@@ -43,14 +46,24 @@ namespace {
         Vector2 screenBounds = Camera::main->ScreenToWorldPoint(ScreenManager::GetScreenSize());
         g1Pos.y = screenBounds.y + 0.41f;
         g1->transform->SetPosition(g1Pos);
-        g1->transform->SetScale(Vector2(screenBounds.x * 2, 1.0f));
+        g1->transform->SetScale(Vector2((screenBounds.x * 2) + 2.0f, 1.0f));
         g1->GetComponent<SpriteRenderer>()->enabled = false;
     }
 }
 
 Game::Game()
 {
+    // Sprites
     RenderingManager::LoadSprite("pose.png", 1920.0f);
+    RenderingManager::LoadSprite("ui/button.png", 100.0f);
+    RenderingManager::LoadSprite("ui/button_hover.png", 100.0f);
+    RenderingManager::LoadSprite("ui/button_active.png", 100.0f);
+    RenderingManager::LoadSprite("ui/toggle_box.png", 100.0f);
+    RenderingManager::LoadSprite("ui/check.png", 100.0f);
+    RenderingManager::LoadSprite("ui/track.png", 100.0f);
+    RenderingManager::LoadSprite("ui/thumb.png", 100.0f);
+
+    // Physics
     PhysicsManager::SetGravity(Vector2(0.0f, -9.8f * 2));
     PhysicsManager::CreateLayer("Player");
     PhysicsManager::CreateLayer("Enemy");
@@ -59,7 +72,9 @@ Game::Game()
     int exampleScene = WorldManager::RegisterWorld("Example scene", []() {
         // Player
         auto player = WorldManager::Instantiate("Player");
+        auto p_brain = player->AddComponent<PlayerBrain>();
         player->AddComponent<PlayerMovement>();
+        player->AddComponent<PlayerAnimation>();
         auto p_input = player->AddComponent<PlayerInput>();
         player->transform->SetPosition(Vector2(0.0f, 0.0f));
         player->SetLayer("Player");
@@ -72,7 +87,7 @@ Game::Game()
         // Managers
         auto managers = WorldManager::Instantiate("Managers");
         auto mainMenu = managers->AddComponent<MainMenu>();
-        mainMenu->SetPlayerInput(p_input);
+        mainMenu->SetPlayerHandles(p_input, p_brain);
 
         // Camera
         /*

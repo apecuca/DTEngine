@@ -2,6 +2,7 @@
 #define DTENGINE_UTILS_H
 
 #include <cstdint>
+#include <string>
 
 // Mouse Input
 #define DTK_MOUSEL      0x00
@@ -179,6 +180,16 @@ namespace DTMath
 
     float Lerp(float a, float b, float t);
     Vector2 Lerp(Vector2 a, Vector2 b, float t);
+
+    // Absolute distance between two values on the number line
+    float Distance(float a, float b);
+
+    // Random integer in [min, max] (both inclusive). min/max may be passed in any order.
+    int Random(int min, int max);
+    // Random float in [min, max] (both inclusive). min/max may be passed in any order.
+    float Random(float min, float max);
+    // Reseeds the shared generator (for reproducible sequences). Seeded from std::random_device by default.
+    void SetRandomSeed(uint32_t seed);
 }
 
 ///
@@ -203,10 +214,12 @@ public:
 public:
     // Returns the magnitude of the vector
     float Length() const;
-    // Returns this vector with magnitude 1 (undefined for zero-length vectors)
+    // Returns this vector with magnitude 1 (a zero vector for zero-length vectors)
     Vector2 Normalized() const;
     // Rotates the vector counter-clockwise around the origin
     void Rotate(float degrees);
+
+    std::string ToStr() const;
 
 public:
     static float Dot(const Vector2& a, const Vector2& b);
@@ -254,7 +267,7 @@ public:
 public:
     // Returns the magnitude of the vector
     float Length() const;
-    // Returns this vector with magnitude 1 (undefined for zero-length vectors)
+    // Returns this vector with magnitude 1 (a zero vector for zero-length vectors)
     Vector3 Normalized() const;
 
 public:
@@ -301,7 +314,7 @@ public:
 public:
     // Returns the magnitude of the vector
     float Length() const;
-    // Returns this vector with magnitude 1 (undefined for zero-length vectors)
+    // Returns this vector with magnitude 1 (a zero vector for zero-length vectors)
     Vector4 Normalized() const;
 
 public:

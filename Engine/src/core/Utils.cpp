@@ -1,8 +1,18 @@
 #include <Utils.hpp>
 
 #include <cmath>
+#include <random>
+#include <utility>
+#include <format>
 
 using namespace DTEngine;
+
+namespace
+{
+    // At or below this length a vector counts as zero: Normalized returns zero
+    // instead of dividing by it (0 / 0 = NaN)
+    constexpr float NORMALIZE_EPSILON = 1e-6f;
+}
 
 
 //
@@ -82,6 +92,8 @@ float Vector2::Length() const
 Vector2 Vector2::Normalized() const
 {
     float length = Length();
+    if (length <= NORMALIZE_EPSILON)
+        return Vector2(0.0f, 0.0f);
 
     return Vector2(x / length, y / length);
 }
@@ -96,6 +108,11 @@ void Vector2::Rotate(float degrees)
     float originalX = x;
     x = originalX * c - y * s;
     y = originalX * s + y * c;
+}
+
+std::string Vector2::ToStr() const
+{
+    return std::format("Vector2({}, {})", x, y);
 }
 
 float Vector2::Dot(const Vector2& a, const Vector2& b)
@@ -251,6 +268,8 @@ float Vector3::Length() const
 Vector3 Vector3::Normalized() const
 {
     float length = Length();
+    if (length <= NORMALIZE_EPSILON)
+        return Vector3(0.0f, 0.0f, 0.0f);
 
     return Vector3(x / length, y / length, z / length);
 }
@@ -415,6 +434,8 @@ float Vector4::Length() const
 Vector4 Vector4::Normalized() const
 {
     float length = Length();
+    if (length <= NORMALIZE_EPSILON)
+        return Vector4(0.0f, 0.0f, 0.0f, 0.0f);
 
     return Vector4(x / length, y / length, z / length, w / length);
 }
@@ -912,6 +933,43 @@ float DTMath::Lerp(float a, float b, float t)
 Vector2 DTMath::Lerp(Vector2 a, Vector2 b, float t)
 {
     return a + (b - a) * t;
+}
+
+float DTMath::Distance(float a, float b)
+{
+    return std::fabs(a - b);
+}
+
+namespace
+{
+    // Shared generator, seeded from std::random_device on first use
+    std::mt19937& RandomGenerator()
+    {
+        static std::mt19937 gen{ std::random_device{}() };
+        return gen;
+    }
+}
+
+int DTMath::Random(int min, int max)
+{
+    if (min > max)
+        std::swap(min, max);
+
+    // uniform_int_distribution is already closed: [min, max]
+    return std::uniform_int_distribution<int>(min, max)(RandomGenerator());
+}
+
+float DTMath::Random(float min, float max)
+{
+    // uniform_real_distribution is half-open [a, b), so map the raw 32-bit output
+    // to a closed [0, 1] instead: 0 -> min, generator max -> max
+    const double t = static_cast<double>(RandomGenerator()()) / static_cast<double>(std::mt19937::max());
+    return static_cast<float>(min + (static_cast<double>(max) - min) * t);
+}
+
+void DTMath::SetRandomSeed(uint32_t seed)
+{
+    RandomGenerator().seed(seed);
 }
 
 } // Namespace DTEngine

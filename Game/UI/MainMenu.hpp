@@ -5,6 +5,7 @@
 #include <DTEngine/EntityHandle.hpp>
 
 class PlayerInput;
+class PlayerBrain;
 
 using namespace DTEngine;
 
@@ -19,15 +20,22 @@ public:
 	void OnGUI() override;
 	void OnApplicationQuit() override;
 
-	void SetPlayerInput(EntityHandle<PlayerInput>& component) { p_input = component; }
+	void SetPlayerHandles(EntityHandle<PlayerInput>& input, EntityHandle<PlayerBrain>& brain) {
+		p_input = input;
+		p_brain = brain;
+	}
 
 private:
 	void ToggleMenu(bool value);
+	void DrawMainMenu();
+	void DrawDebugHud();
 
 private:
 	EntityHandle<PlayerInput> p_input;
+	EntityHandle<PlayerBrain> p_brain;
 
 	bool menuOpen = false;
+	bool debugging = true;
 	Vector2 menuPos;
 	Vector2 menuOffset;
 };

@@ -17,9 +17,6 @@ public:
 
     void Awake() override;
     void Update() override;
-
-    bool GetShouldJump() const { return shouldJump; }
-    float GetX() const { return x; }
     bool GetClickedPlayer() const { return clickedPlayer; }
 
 private:
@@ -29,10 +26,5 @@ public:
     static constexpr int playerSelectKey = DTK_MOUSER;
 
 private:
-    EntityHandle<PlayerMovement> p_movement;
-
-    bool shouldJump = false;
     bool clickedPlayer = false;
-
-    float x = 0.0f;
 };

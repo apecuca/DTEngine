@@ -13,6 +13,7 @@
 #include <DTEngine/ApplicationManager.hpp>
 
 #include "../Player/PlayerInput.hpp"
+#include "../Player/PlayerBrain.hpp"
 
 #include <iostream>
 
@@ -42,6 +43,9 @@ void MainMenu::LateUpdate()
         && menuOpen && !GUI::IsPointerOverUI())
         ToggleMenu(false);
 
+    if (InputManager::GetKeyDown(DTK_F3))
+        debugging = !debugging;
+
     if (InputManager::GetKeyDown(DTK_ALPHA1))
         WorldManager::LoadWorld(0);
 
@@ -51,9 +55,12 @@ void MainMenu::LateUpdate()
 
 void MainMenu::OnGUI()
 {
-    if (!menuOpen)
-        return;
+    if (menuOpen)   DrawMainMenu();
+    if (debugging)  DrawDebugHud();
+}
 
+void MainMenu::DrawMainMenu()
+{
     // Sized by its contents, growing up and right from menuPos
     GUILayout::BeginArea(menuPos, Anchor::LowerLeft);
     GUILayout::BeginVertical(GUI::GetSkin().box, { .width = 160 });
@@ -71,6 +78,31 @@ void MainMenu::OnGUI()
     size.y = size.x;
     GUI::Button(GUI::Anchored(Anchor::UpperRight, size.x, size.y, { size.x / 3, -size.y / 3 }), "X", [this] { ToggleMenu(false); });
 
+    GUILayout::EndArea();
+}
+
+void MainMenu::DrawDebugHud()
+{
+    // Settings
+    GUIStyle textStyle = GUI::GetSkin().label;
+    textStyle.alignment = TextAnchor::MiddleLeft;
+
+    GUIStyle titleStyle = textStyle;
+    titleStyle.fontSize = 25;
+
+    // Draw
+    GUILayout::BeginArea(Vector2(50, 125), Anchor::UpperLeft);
+    GUILayout::BeginVertical(GUI::GetSkin().box);
+
+    GUILayout::Label("Debug info", titleStyle);
+    GUILayout::Label("Player position: " + p_input->gameObject.transform->GetPosition().ToStr(), textStyle);
+    GUILayout::Label(std::string("Current state: ") + StateToString(p_brain->GetCurrentState()), textStyle);
+    GUILayout::Label(std::string("Next state: ") + StateToString(p_brain->GetNextState()), textStyle);
+    GUILayout::Label(std::string("State timer: ") + std::to_string(p_brain->GetStateTimer()), textStyle);
+    GUILayout::Space(20);
+    GUILayout::Label(ApplicationManager::GetProductName() + " v" + ApplicationManager::GetVersion(), textStyle);
+
+    GUILayout::EndVertical();
     GUILayout::EndArea();
 }
 
