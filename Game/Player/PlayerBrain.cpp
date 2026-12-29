@@ -148,7 +148,7 @@ float PlayerBrain::PickWalkTarget() const
 
 void PlayerBrain::OnSensorEnter(Collision& collision)
 {
-    if (collision.b.gameObject.tag == "Interactable") {
+    if (collision.b.gameObject.CompareTag("Interactable")) {
         auto i = gameObject.GetComponent<InteractableObj>();
         if (i)
             i->Interact();

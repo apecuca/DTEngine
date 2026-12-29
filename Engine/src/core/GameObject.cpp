@@ -179,6 +179,21 @@ std::string GameObject::GetLayer() const
     return layer;
 }
 
+void GameObject::SetTag(const std::string& newTag)
+{
+    tag = newTag;
+}
+
+std::string GameObject::GetTag() const
+{
+    return tag;
+}
+
+bool GameObject::CompareTag(const std::string& otherTag) const
+{
+    return tag == otherTag;
+}
+
 // The lifecycle passes skip components destroyed mid-frame (IsLive) and
 // disabled ones; see ForEachEnabledComponent
 

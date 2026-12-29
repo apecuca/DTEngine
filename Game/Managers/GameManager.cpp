@@ -52,7 +52,7 @@ void GameManager::SpawnCoin()
 {
     auto coin = WorldManager::Instantiate("Coin");
     coin->SetLayer("IgnorePlayer");
-    coin->tag = "Interactable";
+    coin->SetTag("Interactable");
 
     // Physics
     auto cRb = coin->AddComponent<Rigidbody>();
