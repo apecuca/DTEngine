@@ -3,8 +3,13 @@
 #include <DTEngine/Camera.hpp>
 #include <DTEngine/ScreenManager.hpp>
 #include <DTEngine/TimeManager.hpp>
+#include <DTEngine/BoxCollider.hpp>
 
 #include "PlayerMovement.hpp"
+#include "../Managers/GameManager.hpp"
+#include "../Misc/InteractableObj.hpp"
+
+#include <iostream>
 
 PlayerBrain::~PlayerBrain()
 {
@@ -86,6 +91,15 @@ bool PlayerBrain::UpdateState(PlayerState state)
 void PlayerBrain::ExitState(PlayerState state)
 {
     switch (state) {
+        case PlayerState::Idle:
+            if (GameManager::instance->GetLiveCoinCount() >= 1) {
+                std::cout <<
+                    "Closest coin: " <<
+                    GameManager::instance->GetNearestCoinPos(gameObject.transform->GetPosition()).x <<
+                    std::endl;
+            }
+            break;
+
         case PlayerState::Walking:
             // Leaving early (any future interruption) must cancel the target
             p_movement->StopHMovement();
@@ -129,4 +143,14 @@ float PlayerBrain::PickWalkTarget() const
 
     // Unlucky draws: fall back to the farthest edge of the range
     return DTMath::Distance(minX, playerX) > DTMath::Distance(maxX, playerX) ? minX : maxX;
+}
+
+
+void PlayerBrain::OnSensorEnter(Collision& collision)
+{
+    if (collision.b.gameObject.tag == "Interactable") {
+        auto i = gameObject.GetComponent<InteractableObj>();
+        if (i)
+            i->Interact();
+    }
 }

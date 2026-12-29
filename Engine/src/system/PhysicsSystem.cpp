@@ -20,6 +20,17 @@ namespace
     {
         return entity != nullptr && !entity->IsMarkedForDestruction();
     }
+
+    float CombineValues(float a, CombineMode modeA, float b, CombineMode modeB)
+    {
+        // Modes differ: the higher-priority one is used (Average < Minimum < Maximum)
+        CombineMode mode = std::max(modeA, modeB);
+        switch (mode) {
+            case CombineMode::Minimum: return std::min(a, b);
+            case CombineMode::Maximum: return std::max(a, b);
+            default:                   return (a + b) / 2.0f;
+        }
+    }
 }
 
 PhysicsSystem::~PhysicsSystem()
@@ -213,8 +224,9 @@ void PhysicsSystem::ResolveCollision(POHandler& a, POHandler& b,
     // Objects already moving apart - no impulse needed
     if (velAlongNormal > 0.0f) return;
 
-    // Bounciness: lower value from both colliders is used (conservative)
-    float restitution = std::min(colA->bounciness, colB->bounciness);
+    // Bounciness: combined using the colliders' bounceCombine modes
+    float restitution = CombineValues(colA->bounciness, colA->bounceCombine,
+                                      colB->bounciness, colB->bounceCombine);
 
     // Momentum conservation
     float j = -(1.0f + restitution) * velAlongNormal / totalInvMass; 
@@ -227,7 +239,7 @@ void PhysicsSystem::ResolveCollision(POHandler& a, POHandler& b,
     float velAlongTangent = Vector2::Dot(relVel, tangent);
 
     float jt = -velAlongTangent / totalInvMass;
-    float mu = (colA->friction + colB->friction) * 0.5f;
+    float mu = (colA->friction + colB->friction) / 2.0f;
     float frictionMagnitude = std::clamp(jt, -mu * j, mu * j);
 
     Vector2 frictionImpulse = tangent * frictionMagnitude;
@@ -349,7 +361,7 @@ bool PhysicsSystem::Raycast(Vector2 origin, Vector2 direction, float distance, L
 
 bool PhysicsSystem::OverlapBox(Vector2 origin, Vector2 size, LayerMask mask, std::vector<RaycastHit>& result)
 {
-    Vector2 half = size * 0.5f;
+    Vector2 half = size / 2.0f;
     Bounds query;
     query.min = origin - half;
     query.max = origin + half;

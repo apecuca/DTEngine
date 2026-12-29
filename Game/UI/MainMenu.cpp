@@ -14,6 +14,7 @@
 
 #include "../Player/PlayerInput.hpp"
 #include "../Player/PlayerBrain.hpp"
+#include "../Managers/GameManager.hpp"
 
 #include <iostream>
 
@@ -31,6 +32,8 @@ MainMenu::MainMenu(GameObject& _gameObject) :
 void MainMenu::Awake()
 {
     menuOffset = Vector2(0.9f, 0.32);
+
+    mng_game = gameObject.GetComponent<GameManager>();
 }
 
 void MainMenu::LateUpdate()
@@ -49,8 +52,8 @@ void MainMenu::LateUpdate()
     if (InputManager::GetKeyDown(DTK_ALPHA1))
         WorldManager::LoadWorld(0);
 
-    if (InputManager::GetKeyDown(DTK_ALPHA2))
-        WorldManager::LoadWorld(1);
+    //if (InputManager::GetKeyDown(DTK_ALPHA2))
+    //    WorldManager::LoadWorld(1);
 }
 
 void MainMenu::OnGUI()
@@ -95,10 +98,14 @@ void MainMenu::DrawDebugHud()
     GUILayout::BeginVertical(GUI::GetSkin().box);
 
     GUILayout::Label("Debug info", titleStyle);
+    // Player info
     GUILayout::Label("Player position: " + p_input->gameObject.transform->GetPosition().ToStr(), textStyle);
     GUILayout::Label(std::string("Current state: ") + StateToString(p_brain->GetCurrentState()), textStyle);
     GUILayout::Label(std::string("Next state: ") + StateToString(p_brain->GetNextState()), textStyle);
     GUILayout::Label(std::string("State timer: ") + std::to_string(p_brain->GetStateTimer()), textStyle);
+    // Managers info
+    GUILayout::Label(std::string("Coin timer: ") + std::to_string(mng_game->GetCoinTimer()), textStyle);
+    GUILayout::Label(std::string("Coin count: ") + std::to_string(mng_game->GetLiveCoinCount()), textStyle);
     GUILayout::Space(20);
     GUILayout::Label(ApplicationManager::GetProductName() + " v" + ApplicationManager::GetVersion(), textStyle);
 

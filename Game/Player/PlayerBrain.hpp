@@ -37,6 +37,8 @@ public:
     void Start() override;
     void Update() override;
 
+    void OnSensorEnter(Collision& collision) override;
+
     PlayerState GetCurrentState() const { return currentState; }
     PlayerState GetNextState() const { return nextState; }
     float GetStateTimer() const { return stateTimer; }
@@ -73,7 +75,7 @@ private:
     Vector2 screenBounds;
 
     // State controls
-    float idleBaseDuration = 5.0f;
+    float idleBaseDuration = 10.0f;
     float idleOffset = 2.5f;
     float minWalkDistance = 1.0f;
 };

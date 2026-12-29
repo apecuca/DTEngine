@@ -10,6 +10,10 @@ namespace DTEngine
 
 struct Bounds;
 
+// How two colliders' values are combined on contact.
+// Order = priority when two colliders disagree (higher wins)
+enum class CombineMode { Average, Minimum, Maximum };
+
 class BoxCollider : public Component
 {
 public:
@@ -24,6 +28,7 @@ public:
 	Vector2 offset;
 	bool sensor;
 	float   bounciness;
+	CombineMode bounceCombine;
 	float   friction;
 };
 

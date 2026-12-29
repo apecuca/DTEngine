@@ -18,6 +18,7 @@
 #include "CameraFollow.hpp"
 #include "DebugHud.hpp"
 #include "UI/MainMenu.hpp"
+#include "Managers/GameManager.hpp"
 
 #include <iostream>
 
@@ -44,7 +45,7 @@ namespace {
         auto g1 = GenerateGroundObj();
         Vector2 g1Pos = Vector2();
         Vector2 screenBounds = Camera::main->ScreenToWorldPoint(ScreenManager::GetScreenSize());
-        g1Pos.y = screenBounds.y + 0.41f;
+        g1Pos.y = screenBounds.y - 0.5f;
         g1->transform->SetPosition(g1Pos);
         g1->transform->SetScale(Vector2((screenBounds.x * 2) + 2.0f, 1.0f));
         g1->GetComponent<SpriteRenderer>()->enabled = false;
@@ -66,27 +67,39 @@ Game::Game()
     // Physics
     PhysicsManager::SetGravity(Vector2(0.0f, -9.8f * 2));
     PhysicsManager::CreateLayer("Player");
-    PhysicsManager::CreateLayer("Enemy");
+    PhysicsManager::CreateLayer("IgnorePlayer");
+    PhysicsManager::CreateLayer("Interactable");
     PhysicsManager::CreateLayer("Ground");
+    PhysicsManager::SetCollisionRule("Player", "IgnorePlayer", false);
+    PhysicsManager::SetCollisionRule("IgnorePlayer", "IgnorePlayer", false);
 
     int exampleScene = WorldManager::RegisterWorld("Example scene", []() {
+        // Some things
+        Vector2 playerScale = Vector2(2.0f, 2.0f);
+        
         // Player
         auto player = WorldManager::Instantiate("Player");
-        auto p_brain = player->AddComponent<PlayerBrain>();
-        player->AddComponent<PlayerMovement>();
-        player->AddComponent<PlayerAnimation>();
-        auto p_input = player->AddComponent<PlayerInput>();
-        player->transform->SetPosition(Vector2(0.0f, 0.0f));
         player->SetLayer("Player");
-        player->AddComponent<Rigidbody>();
-        player->AddComponent<BoxCollider>();
-        auto spr = player->AddComponent<SpriteRenderer>();
+        auto p_brain = player->AddComponent<PlayerBrain>();
+        auto p_movement = player->AddComponent<PlayerMovement>();
+        auto p_input = player->AddComponent<PlayerInput>();
+        auto pRb = player->AddComponent<Rigidbody>();
+        auto pBox = player->AddComponent<BoxCollider>();
+        pBox->size = playerScale;
+
+        // Player visual
+        auto pVisual = WorldManager::Instantiate("Visual");
+        pVisual->transform->SetScale(playerScale);
+        pVisual->transform->SetParent(player->transform);
+        auto p_anim = pVisual->AddComponent<PlayerAnimation>();
+        auto spr = pVisual->AddComponent<SpriteRenderer>();
         spr->color = Vector4(1.0f, 0.6f, 1.0f, 1.0f);
         spr->renderOrder = 1;
 
         // Managers
         auto managers = WorldManager::Instantiate("Managers");
         auto mainMenu = managers->AddComponent<MainMenu>();
+        auto mng_game = managers->AddComponent<GameManager>();
         mainMenu->SetPlayerHandles(p_input, p_brain);
 
         // Camera

@@ -6,6 +6,7 @@
 
 class PlayerInput;
 class PlayerBrain;
+class GameManager;
 
 using namespace DTEngine;
 
@@ -33,6 +34,7 @@ private:
 private:
 	EntityHandle<PlayerInput> p_input;
 	EntityHandle<PlayerBrain> p_brain;
+	EntityHandle<GameManager> mng_game;
 
 	bool menuOpen = false;
 	bool debugging = true;
