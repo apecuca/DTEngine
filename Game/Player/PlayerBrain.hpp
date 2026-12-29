@@ -12,16 +12,18 @@ class PlayerMovement;
 enum class PlayerState {
     None,
     Idle,
-    Walking
+    Strolling,
+    Seeking
 };
 
 inline const char* StateToString(PlayerState state)
 {
     switch (state) {
-        case PlayerState::None:     return "None";
-        case PlayerState::Idle:     return "Idle";
-        case PlayerState::Walking:  return "Walking";
-        default:                    return "Unknown";
+        case PlayerState::None:         return "None";
+        case PlayerState::Idle:         return "Idle";
+        case PlayerState::Strolling:    return "Strolling";
+        case PlayerState::Seeking:      return "Seeking";
+        default:                        return "Unknown";
     }
 }
 
@@ -36,8 +38,6 @@ public:
     void Awake() override;
     void Start() override;
     void Update() override;
-
-    void OnSensorEnter(Collision& collision) override;
 
     PlayerState GetCurrentState() const { return currentState; }
     PlayerState GetNextState() const { return nextState; }

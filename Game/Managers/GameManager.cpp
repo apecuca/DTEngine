@@ -9,6 +9,9 @@
 #include <DTEngine/ScreenManager.hpp>
 #include <DTEngine/InputManager.hpp>
 
+#include "../Misc/InteractableObj.hpp"
+
+#include <iostream>
 #include <stdexcept>
 
 EntityHandle<GameManager> GameManager::instance;
@@ -48,11 +51,21 @@ void GameManager::Update()
     }
 }
 
+void GameManager::OnDestroy()
+{
+    // OnDestroy runs after this component was marked, so an instance that
+    // points to us is already invalid. If instance is still valid, it's
+    // another live GameManager and stays where it is
+    if (!instance)
+        instance = nullptr;
+}
+
 void GameManager::SpawnCoin()
 {
     auto coin = WorldManager::Instantiate("Coin");
     coin->SetLayer("IgnorePlayer");
     coin->SetTag("Interactable");
+    coin->AddComponent<InteractableObj>();
 
     // Physics
     auto cRb = coin->AddComponent<Rigidbody>();
@@ -62,14 +75,8 @@ void GameManager::SpawnCoin()
     // Visual
     auto cVisual = WorldManager::Instantiate("Visual");
     cVisual->transform->SetParent(coin->transform);
-    auto cSpr = coin->AddComponent<SpriteRenderer>();
+    auto cSpr = cVisual->AddComponent<SpriteRenderer>();
     cSpr->color = Vector4(1.0f, 0.843f, 0.0f, 1.0f);
-
-    // Position;
-    Vector2 bounds = Camera::main->ScreenToWorldPoint(Vector2(ScreenManager::GetScreenWidth(), 0.0f));
-    bounds.x -= bounds.x / 8;
-    Vector2 pos = Vector2(DTMath::Random(-bounds.x, bounds.x), bounds.y);
-    coin->transform->SetPosition(pos);
 
     // Interactable
     auto intObj = WorldManager::Instantiate("Interactable");
@@ -77,6 +84,13 @@ void GameManager::SpawnCoin()
     intObj->transform->SetParent(coin->transform);
     auto iBc = intObj->AddComponent<BoxCollider>();
     iBc->sensor = true;
+
+    // Position last: SetParent keeps the child's world position, so a child
+    // parented after the coin moved would stay behind at the origin
+    Vector2 bounds = Camera::main->ScreenToWorldPoint(Vector2(ScreenManager::GetScreenWidth(), 0.0f));
+    bounds.x -= bounds.x / 8;
+    Vector2 pos = Vector2(DTMath::Random(-bounds.x, bounds.x), bounds.y);
+    coin->transform->SetPosition(pos);
 
     liveCoins.emplace_back(coin);
 }
@@ -103,9 +117,14 @@ Vector2 GameManager::GetNearestCoinPos(Vector2 pos) const
         throw std::runtime_error("Couldn't find closest coin");
 }
 
-void GameManager::OnCoinDestroyed()
+void GameManager::OnCoinCollected(GameObject& coin)
 {
-    std::erase_if(liveCoins, [](EntityHandle<GameObject>& c) { return c; });
+    std::cout << "Coin!" << std::endl;
+
+    // Removed before Destroy: after it Get() returns nullptr, and
+    // EntityHandle's operator== (which compares Get()) can't find the coin
+    std::erase_if(liveCoins, [&coin](const EntityHandle<GameObject>& c) { return c.Get() == &coin; });
+    WorldManager::Destroy(coin);
 }
 
 void GameManager::ResetCoinTimer()

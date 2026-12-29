@@ -18,7 +18,8 @@ public:
 
     void Interact();
 
-    void OnDestroy() override;
+    // Received from the sensor child too: dispatch walks up the hierarchy
+    void OnSensorEnter(Collision& collision) override;
 
     void SetType(InteractionTypes _type) { type = _type; }
     InteractionTypes GetType() const { return type; }

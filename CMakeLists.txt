@@ -21,7 +21,9 @@ add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 add_subdirectory(Engine)
 
 # Game directory
-file(GLOB_RECURSE GAME_SOURCES
+# CONFIGURE_DEPENDS: re-runs the glob on every build, so new files are
+# picked up without reconfiguring by hand
+file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Game/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Game/*.hpp"
 )

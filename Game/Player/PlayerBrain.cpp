@@ -7,7 +7,6 @@
 
 #include "PlayerMovement.hpp"
 #include "../Managers/GameManager.hpp"
-#include "../Misc/InteractableObj.hpp"
 
 #include <iostream>
 
@@ -31,8 +30,6 @@ void PlayerBrain::Awake()
 
 void PlayerBrain::Start()
 {
-    // In Start, not Awake: PlayerMovement is added after this component,
-    // so its Rigidbody handle only exists once every Awake has run
     ChangeState(PlayerState::Idle);
 }
 
@@ -64,9 +61,15 @@ void PlayerBrain::EnterState(PlayerState state)
             stateTimer = DTMath::Random(idleBaseDuration - idleOffset, idleBaseDuration + idleOffset);
             break;
 
-        case PlayerState::Walking:
+        case PlayerState::Strolling:
             p_movement->Move(Vector2(PickWalkTarget(), 0.0f));
             break;
+
+        case PlayerState::Seeking: {
+            Vector2 coinPos = GameManager::instance->GetNearestCoinPos(gameObject.transform->GetPosition());
+            p_movement->Move(coinPos);
+            break;
+        }
 
         default:
             break;
@@ -80,7 +83,10 @@ bool PlayerBrain::UpdateState(PlayerState state)
             stateTimer -= TimeManager::GetDeltaTime();
             return stateTimer <= 0.0f;
 
-        case PlayerState::Walking:
+        case PlayerState::Strolling:
+            return p_movement->ReachedPosition();
+
+        case PlayerState::Seeking:
             return p_movement->ReachedPosition();
 
         default:
@@ -92,16 +98,13 @@ void PlayerBrain::ExitState(PlayerState state)
 {
     switch (state) {
         case PlayerState::Idle:
-            if (GameManager::instance->GetLiveCoinCount() >= 1) {
-                std::cout <<
-                    "Closest coin: " <<
-                    GameManager::instance->GetNearestCoinPos(gameObject.transform->GetPosition()).x <<
-                    std::endl;
-            }
             break;
 
-        case PlayerState::Walking:
-            // Leaving early (any future interruption) must cancel the target
+        case PlayerState::Strolling:
+            p_movement->StopHMovement();
+            break;
+
+        case PlayerState::Seeking:
             p_movement->StopHMovement();
             break;
 
@@ -114,10 +117,17 @@ void PlayerBrain::PlanNextState()
 {
     switch (currentState) {
         case PlayerState::Idle:
-            nextState = PlayerState::Walking;
+            if (GameManager::instance->GetLiveCoinCount() > 0)
+                nextState = PlayerState::Seeking;
+            else
+                nextState = PlayerState::Strolling;
             break;
 
-        case PlayerState::Walking:
+        case PlayerState::Strolling:
+            nextState = PlayerState::Idle;
+            break;
+
+        case PlayerState::Seeking:
             nextState = PlayerState::Idle;
             break;
 
@@ -143,14 +153,4 @@ float PlayerBrain::PickWalkTarget() const
 
     // Unlucky draws: fall back to the farthest edge of the range
     return DTMath::Distance(minX, playerX) > DTMath::Distance(maxX, playerX) ? minX : maxX;
-}
-
-
-void PlayerBrain::OnSensorEnter(Collision& collision)
-{
-    if (collision.b.gameObject.CompareTag("Interactable")) {
-        auto i = gameObject.GetComponent<InteractableObj>();
-        if (i)
-            i->Interact();
-    }
 }

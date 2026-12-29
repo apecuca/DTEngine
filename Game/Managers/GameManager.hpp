@@ -14,11 +14,14 @@ public:
 
     void Awake() override;
     void Update() override;
+    void OnDestroy() override;
 
     float GetCoinTimer() const { return coinTimer; }
     Vector2 GetNearestCoinPos(Vector2 pos) const;
     int GetLiveCoinCount() const { return liveCoins.size(); }
-    void OnCoinDestroyed();
+
+    // Sent by the coin's InteractableObj when the player touches it
+    void OnCoinCollected(GameObject& coin);
 
 private:
     void SpawnCoin();
@@ -26,8 +29,8 @@ private:
 
 private:
     float coinTimer = 0.0f;
-    float coinBaseTime = 25.0f;
-    float coinTimeOffset = 5.0f;
+    float coinBaseTime = 40.0f;
+    float coinTimeOffset = 7.5f;
 
     std::vector<EntityHandle<GameObject>> liveCoins;
 

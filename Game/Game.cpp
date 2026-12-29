@@ -80,6 +80,7 @@ Game::Game()
         // Player
         auto player = WorldManager::Instantiate("Player");
         player->SetLayer("Player");
+        player->SetTag("Player");
         auto p_brain = player->AddComponent<PlayerBrain>();
         auto p_movement = player->AddComponent<PlayerMovement>();
         auto p_input = player->AddComponent<PlayerInput>();
