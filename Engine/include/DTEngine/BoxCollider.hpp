@@ -9,6 +9,7 @@ namespace DTEngine
 {
 
 struct Bounds;
+class Rigidbody;
 
 // How two colliders' values are combined on contact.
 // Order = priority when two colliders disagree (higher wins)
@@ -22,6 +23,11 @@ public:
 
 public:
 	Bounds GetBounds() const;
+
+	// Rigidbody this collider belongs to: the one on its own object or on the
+	// nearest ancestor. Colliders sharing it form a compound body: they move
+	// with it and don't collide with each other. nullptr = static collider
+	Rigidbody* GetAttachedRigidbody() const;
 
 public:
 	Vector2 size;

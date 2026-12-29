@@ -69,10 +69,15 @@ protected:
 
 private:
     void DetectAndResolveCollisions();
-    void ResolveCollision(POHandler& a, POHandler& b, Vector2 normal, float penetration);
+    // attachedA/attachedB are the colliders' attached rigidbodies (nullptr = static)
+    void ResolveCollision(BoxCollider* colA, Rigidbody* attachedA, BoxCollider* colB, Rigidbody* attachedB,
+                          Vector2 normal, float penetration);
 
     void RegisterCollision(BoxCollider* a, BoxCollider* b, float penetration);
     void DispatchCollisionMessages();
+    // Notifies own's object and then its ancestors, up to (not including)
+    // the first ancestor shared with other's chain
+    void DispatchToHierarchy(BoxCollider* own, BoxCollider* other, Collision& collision);
 
     bool ShouldCollide(const std::string& layerA, const std::string& layerB) const;
     bool MaskContains(LayerMask mask, const std::string& layerName) const;

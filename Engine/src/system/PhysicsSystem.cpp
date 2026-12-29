@@ -134,6 +134,14 @@ void PhysicsSystem::UpdatePhysics()
 void PhysicsSystem::DetectAndResolveCollisions()
 {
     currentCollisions.clear();
+
+    // Attached rigidbody of each collider, walked once per collider instead
+    // of once per pair. Parallel to activeBodies
+    std::vector<Rigidbody*> attached(activeBodies.size(), nullptr);
+    for (size_t i = 0; i < activeBodies.size(); i++)
+        if (IsLiveBody(activeBodies[i].col))
+            attached[i] = activeBodies[i].col->GetAttachedRigidbody();
+
     for (size_t i = 0; i < activeBodies.size(); i++) {
         // Bodies without a live collider (Rigidbody only, or destroyed
         // this frame) can't collide
@@ -144,10 +152,11 @@ void PhysicsSystem::DetectAndResolveCollisions()
             if (!IsLiveBody(activeBodies[j].col)) continue;
             if (!activeBodies[j].col->enabled || !activeBodies[j].obj->active) continue;
 
-            POHandler bodyA = activeBodies[i];
-            BoxCollider* a = bodyA.col;
-            POHandler bodyB = activeBodies[j];
-            BoxCollider* b = bodyB.col;
+            // Parts of the same compound body don't collide with each other
+            if (attached[i] != nullptr && attached[i] == attached[j]) continue;
+
+            BoxCollider* a = activeBodies[i].col;
+            BoxCollider* b = activeBodies[j].col;
 
             if (!ShouldCollide(a->gameObject.GetLayer(), b->gameObject.GetLayer()))
                 continue;
@@ -179,39 +188,38 @@ void PhysicsSystem::DetectAndResolveCollisions()
             RegisterCollision(a, b, penetration);
 
             if (!a->sensor && !b->sensor)
-                ResolveCollision(bodyA, bodyB, normal, penetration);
+                ResolveCollision(a, attached[i], b, attached[j], normal, penetration);
         }
     }
 }
 
-void PhysicsSystem::ResolveCollision(POHandler& a, POHandler& b,
+void PhysicsSystem::ResolveCollision(BoxCollider* colA, Rigidbody* attachedA,
+                                      BoxCollider* colB, Rigidbody* attachedB,
                                       Vector2 normal, float penetration)
 {
-    // Resolve only against live, dynamic (non-kinematic) rigidbodies. A
-    // RemoveComponent<Rigidbody>() can leave a live collider beside a marked
-    // rigidbody, so the liveness of the collider doesn't imply this one's
-    Rigidbody* rbA = (IsLiveBody(a.rb) && a.rb->enabled && !a.rb->isKinematic) ? a.rb : nullptr;
-    Rigidbody* rbB = (IsLiveBody(b.rb) && b.rb->enabled && !b.rb->isKinematic) ? b.rb : nullptr;
+    // Resolve only against enabled, dynamic (non-kinematic) rigidbodies.
+    // Liveness is already settled: GetAttachedRigidbody skips marked ones,
+    // and no callback runs between detection and resolution
+    Rigidbody* rbA = (attachedA != nullptr && attachedA->enabled && !attachedA->isKinematic) ? attachedA : nullptr;
+    Rigidbody* rbB = (attachedB != nullptr && attachedB->enabled && !attachedB->isKinematic) ? attachedB : nullptr;
 
     // Nothing to resolve if both sides are static or kinematic
     if (!rbA && !rbB) return;
-
-    // Colliders, for easier reading
-    BoxCollider* colA = a.col;
-    BoxCollider* colB = b.col;
 
     // Inverse mass: heavier objects contribute less to the separation
     float invMassA     = rbA ? 1.0f / rbA->mass : 0.0f;
     float invMassB     = rbB ? 1.0f / rbB->mass : 0.0f;
     float totalInvMass = invMassA + invMassB;
 
-    // Push objects apart proportional to their mass ratio (positional correction)
+    // Push bodies apart proportional to their mass ratio (positional correction).
+    // The rigidbody's object is moved, not the collider's: in a compound body
+    // the collider is a child and follows its parent through the hierarchy
     if (rbA) {
-        GameObject& objA = colA->gameObject;
+        GameObject& objA = rbA->gameObject;
         objA.transform->SetPosition(objA.transform->GetPosition() + normal * (penetration * invMassA / totalInvMass));
     }
     if (rbB) {
-        GameObject& objB = colB->gameObject;
+        GameObject& objB = rbB->gameObject;
         objB.transform->SetPosition(objB.transform->GetPosition() + normal * -(penetration * invMassB / totalInvMass));
     }
 
@@ -266,10 +274,8 @@ void PhysicsSystem::DispatchCollisionMessages()
 
         CollisionType type = wasColliding ? CollisionType::STAY : CollisionType::ENTER;
         Collision col(type, *curr.a, *curr.b);
-        if (curr.a->sensor) curr.a->gameObject.ReceiveSensorMessage(col);
-        else                curr.a->gameObject.ReceiveCollisionMessage(col);
-        if (curr.b->sensor) curr.b->gameObject.ReceiveSensorMessage(col);
-        else                curr.b->gameObject.ReceiveCollisionMessage(col);
+        DispatchToHierarchy(curr.a, curr.b, col);
+        DispatchToHierarchy(curr.b, curr.a, col);
     }
 
     // EXIT: was colliding last frame but not this frame
@@ -282,15 +288,60 @@ void PhysicsSystem::DispatchCollisionMessages()
 
         if (!stillColliding) {
             Collision col(CollisionType::EXIT, *prev.a, *prev.b);
-            if (prev.a->sensor) prev.a->gameObject.ReceiveSensorMessage(col);
-            else                prev.a->gameObject.ReceiveCollisionMessage(col);
-            if (prev.b->sensor) prev.b->gameObject.ReceiveSensorMessage(col);
-            else                prev.b->gameObject.ReceiveCollisionMessage(col);
+            DispatchToHierarchy(prev.a, prev.b, col);
+            DispatchToHierarchy(prev.b, prev.a, col);
         }
     }
 
     // Advance frame: current becomes previous
     previousCollisions = std::move(currentCollisions);
+}
+
+void PhysicsSystem::DispatchToHierarchy(BoxCollider* own, BoxCollider* other, Collision& collision)
+{
+    // A callback on the other side may already have destroyed one of the colliders
+    if (!IsLiveBody(own) || !IsLiveBody(other)) return;
+
+    // Chains collected before notifying anyone: a callback that destroys an
+    // object invalidates its transform handle, which would cut the walk short.
+    // The raw pointers stay valid for the whole frame, objects are only
+    // released at its end
+    auto collectChain = [](GameObject& start) {
+        std::vector<GameObject*> chain;
+        for (Transform* t = start.transform.Get(); t != nullptr; t = t->GetParent().Get())
+            chain.push_back(&t->gameObject);
+        return chain;
+    };
+
+    std::vector<GameObject*> chain = collectChain(own->gameObject);
+    std::vector<GameObject*> otherChain = collectChain(other->gameObject);
+
+    // A contact between two parts of the same hierarchy is internal to it:
+    // the first shared ancestor and everything above it are not notified.
+    // Also keeps a shared ancestor from receiving the same contact twice.
+    // The search skips the collider's own object: it is a party to the
+    // contact even when it is an ancestor of the other collider
+    if (!chain.empty()) {
+        auto shared = std::find_first_of(chain.begin() + 1, chain.end(),
+                                         otherChain.begin(), otherChain.end());
+        chain.erase(shared, chain.end());
+    }
+
+    for (size_t i = 0; i < chain.size(); i++) {
+        // Stops once a callback destroyed either collider: the Collision
+        // would carry a dead one, same rule as between pairs
+        if (!IsLiveBody(own) || !IsLiveBody(other)) return;
+
+        GameObject* obj = chain[i];
+
+        // Ancestors only: the collider's own object was already filtered by
+        // the detection. active isn't hierarchical, so the walk goes on past
+        // an inactive or destroyed ancestor
+        if (i > 0 && (obj->IsMarkedForDestruction() || !obj->active)) continue;
+
+        if (own->sensor) obj->ReceiveSensorMessage(collision);
+        else             obj->ReceiveCollisionMessage(collision);
+    }
 }
 
 void PhysicsSystem::SetGravity(Vector2 g)
@@ -348,9 +399,12 @@ bool PhysicsSystem::Raycast(Vector2 origin, Vector2 direction, float distance, L
         // Closest hit so far — subsequent iterations reject anything farther
         closestT = tmin;
         hitCollider = body.col;
-        // nullptr if no Rigidbody attached, or if it was destroyed this frame
-        hitRigidbody = IsLiveBody(body.rb) ? body.rb : nullptr;
     }
+
+    // The attached rigidbody, which may sit on an ancestor (compound body).
+    // nullptr if there is none, or if it was destroyed this frame
+    if (hitCollider != nullptr)
+        hitRigidbody = hitCollider->GetAttachedRigidbody();
 
     if (hitCollider == nullptr) return false;
 
@@ -385,7 +439,8 @@ bool PhysicsSystem::OverlapBox(Vector2 origin, Vector2 size, LayerMask mask, std
                       std::max(b.min.y, std::min(origin.y, b.max.y)));
         float dist = Vector2::Distance(origin, point);
 
-        result.push_back(RaycastHit(body.col, IsLiveBody(body.rb) ? body.rb : nullptr,
+        // Attached rigidbody: may sit on an ancestor (compound body)
+        result.push_back(RaycastHit(body.col, body.col->GetAttachedRigidbody(),
                                     dist, point, true));
         found = true;
     }

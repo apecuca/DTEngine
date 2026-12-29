@@ -1,6 +1,7 @@
 #include <DTEngine/BoxCollider.hpp>
 
 #include <DTEngine/GameObject.hpp>
+#include <DTEngine/Rigidbody.hpp>
 #include "system/SystemRegistry.hpp"
 #include "system/PhysicsSystem.hpp"
 
@@ -34,5 +35,18 @@ Bounds BoxCollider::GetBounds() const
     b.min = center - extents;
     b.max = center + extents;
     return b;
+}
+
+Rigidbody* BoxCollider::GetAttachedRigidbody() const
+{
+    // Walked on every call instead of cached: SetParent may change the
+    // hierarchy at any time. Get() skips anything marked for destruction
+    for (Transform* t = gameObject.transform.Get(); t != nullptr; t = t->GetParent().Get()) {
+        Rigidbody* rb = t->gameObject.GetComponent<Rigidbody>().Get();
+        if (rb != nullptr)
+            return rb;
+    }
+
+    return nullptr;
 }
 
