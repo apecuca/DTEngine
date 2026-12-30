@@ -4,6 +4,7 @@
 #include "system/InternalSystem.hpp"
 
 #include <string>
+#include <vector>
 
 namespace DTEngine
 {
@@ -46,8 +47,17 @@ public:
     std::string GetFileContents(const std::string& path) const;
     ImageData GetImageContent(const std::string& path) const;
 
+    // Raw bytes of a file (e.g. a font). GetFileContents opens in text
+    // mode, which corrupts binary data on Windows
+    std::vector<unsigned char> GetBinaryContents(const std::string& path) const;
+
 protected:
     bool Init() override;
+
+private:
+    // Relative paths are resolved against the executable's directory, not the
+    // working directory, so the game finds its files wherever it's launched from
+    static std::string ResolvePath(const std::string& path);
 
 private:
     std::string assetsPath;

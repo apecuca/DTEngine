@@ -7,6 +7,8 @@
 #include "system/InputSystem.hpp"
 #include "system/PhysicsSystem.hpp"
 #include "system/PoolSystem.hpp"
+#include "system/UISystem.hpp"
+#include "system/ApplicationSystem.hpp"
 
 #include <iostream>
 #include <stdexcept>
@@ -38,12 +40,19 @@ bool SystemRegistry::IsFullyWorking() const
     if (timeSystem == nullptr) return false;
     if (inputSystem == nullptr) return false;
     if (physicsSystem == nullptr) return false;
+    if (uiSystem == nullptr) return false;
+    if (applicationSystem == nullptr) return false;
 
     return true;
 }
 
-bool SystemRegistry::InitWorks(const std::string& assetsPath, const std::string& resourcesPath)
+bool SystemRegistry::InitWorks(const ApplicationInfo& appInfo, const std::string& assetsPath, const std::string& resourcesPath)
 {
+    // First: depends on nothing, and the window title comes from it
+    applicationSystem = std::make_unique<ApplicationSystem>(appInfo);
+    if (!applicationSystem->Init()) return false;
+    systems[typeid(ApplicationSystem)] = applicationSystem.get();
+
     pathSystem = std::make_unique<PathSystem>(assetsPath, resourcesPath);
     if (!pathSystem->Init()) return false;
     systems[typeid(PathSystem)] = pathSystem.get();
@@ -72,11 +81,22 @@ bool SystemRegistry::InitWorks(const std::string& assetsPath, const std::string&
     if (!inputSystem->Init()) return false;
     systems[typeid(InputSystem)] = inputSystem.get();
 
+    // Last: it builds on top of everything above (rendering, input, world)
+    uiSystem = std::make_unique<UISystem>();
+    if (!uiSystem->Init()) return false;
+    systems[typeid(UISystem)] = uiSystem.get();
+
     return true;
 }
 
 void SystemRegistry::UnloadEverything()
 {
+    // First, while the GL context still exists. Unregistered too, so
+    // nothing torn down afterwards (e.g. an OnDestroy calling GUI)
+    // reaches a freed system
+    systems.erase(typeid(UISystem));
+    uiSystem.reset();
+
     worldSystem.reset();
     physicsSystem.reset();
     inputSystem.reset();
@@ -84,4 +104,10 @@ void SystemRegistry::UnloadEverything()
     renderingSystem.reset();
     pathSystem.reset();
     poolSystem.reset();
+
+    // Last: OnDestroy calls during the teardown above may still ask
+    // ApplicationManager::IsQuitting(). Unregistered too, so a call after
+    // this (e.g. from Game's destructor) gets nullptr, not a freed system
+    systems.erase(typeid(ApplicationSystem));
+    applicationSystem.reset();
 }

@@ -33,11 +33,22 @@ private:
     // Called every frame after Update
     virtual void LateUpdate() {}
 
+    // Called once per frame after LateUpdate, the only place where
+    // GUI/GUILayout calls are valid. Immediate mode: describe the UI
+    // again every frame, nothing persists
+    virtual void OnGUI() {}
+
     // Called the instant the component is marked for destruction (on RemoveComponent(c))
     virtual void OnMarkedForDestruction() {}
 
     // Called right before the component is destroyed
     virtual void OnDestroy() {}
+
+    // Called once before the application quits (ApplicationManager::Quit()
+    // or the window being closed), before OnDestroy. Reaches every component
+    // of the active world, even disabled ones or on inactive objects, so it's
+    // the place to save state. Quit() and LoadWorld() do nothing here
+    virtual void OnApplicationQuit() {}
 
     virtual void OnCollisionEnter(Collision& collision) {};
     virtual void OnCollisionStay(Collision& collision) {};

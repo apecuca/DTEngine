@@ -36,6 +36,10 @@ public:
     void SetLayer(const std::string& layerName);
     std::string GetLayer() const;
 
+    void SetTag(const std::string& newTag);
+    std::string GetTag() const;
+    bool CompareTag(const std::string& otherTag) const;
+
     //
     // Component logic
     //
@@ -97,6 +101,8 @@ private:
     void InternalFixedUpdate();
     void InternalUpdate();
     void InternalLateUpdate();
+    void InternalOnGUI();
+    void InternalOnApplicationQuit();
 
     void ReceiveCollisionMessage(Collision& collision);
     void ReceiveSensorMessage(Collision& collision);
@@ -106,11 +112,11 @@ public:
 
     bool active = true;
     bool clickable = true;
-    std::string tag;
     std::string name;
 
 private:
     std::string layer;
+    std::string tag;
 
     // References to this object's components inside the PoolSystem
     std::vector<EntitySlotRef> componentRefs;

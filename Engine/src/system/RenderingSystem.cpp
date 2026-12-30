@@ -9,6 +9,9 @@
 #include <DTEngine/Camera.hpp>
 #include "system/SystemRegistry.hpp"
 #include "system/PathSystem.hpp"
+#include "system/UISystem.hpp"
+#include "system/ApplicationSystem.hpp"
+#include "ui/Font.hpp"
 
 #include <glad/glad.h>
 #include "GLFW/glfw3.h"
@@ -43,6 +46,7 @@ bool RenderingSystem::Init()
     LoadInternalShader("shaders/defaultSprite.vert", "shaders/defaultSprite.frag");
     LoadInternalSprite("images/square.png", 32.0f);
     LoadInternalSprite("images/grid.png", 128.0f);
+    LoadInternalFont("fonts/NotoSans-Regular.ttf", 18.0f);     // font 0: the GUI default
 
     return true;
 }
@@ -62,7 +66,10 @@ bool RenderingSystem::InitAndConfigWindow()
     glfwWindowHint(GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
 
     // Initialize main window
-    window = std::make_unique<DTEngine::Window>(400, 600, "DTEngine test");
+    // Titled after the product (ApplicationSystem is initialized before this one)
+    ApplicationSystem* app = SystemRegistry::GetSystem<ApplicationSystem>();
+    std::string title = app ? app->GetInfo().productName : std::string("DTEngine");
+    window = std::make_unique<DTEngine::Window>(400, 600, title);
     if (!window->winPtr)
         return false;
 
@@ -197,6 +204,11 @@ bool RenderingSystem::IsWindowRunning() const
     return window->IsRunning();
 }
 
+Vector2 RenderingSystem::GetWindowSize() const
+{
+    return window ? window->GetSize() : Vector2(0.0f, 0.0f);
+}
+
 void RenderingSystem::RenderCycle()
 {
     // Sort by renderOrder
@@ -205,7 +217,11 @@ void RenderingSystem::RenderCycle()
             return (a->renderOrder < b->renderOrder);
         });
 
-    if (Camera::main != nullptr) {
+    UISystem* uiSystem = SystemRegistry::GetSystem<UISystem>();
+
+    const bool hasCamera = HasActiveCamera();
+
+    if (hasCamera) {
         // Constant for the whole frame — built once and shared by both passes
         const Matrix3 viewMat = Camera::main->GetViewMatrix();
         const Matrix3 projMat = Camera::main->GetProjectionMatrix();
@@ -217,11 +233,19 @@ void RenderingSystem::RenderCycle()
         RenderPass(solidFBO, RenderPassType::SOLID, viewMat, projMat);
     }
     else {
-        // Solid black screen when there is no camera
+        // Solid black screen when there is no camera (the message is drawn
+        // over it in the final pass). The whole window catches the mouse
         ClearPass(worldFBO, 0.0f, 0.0f, 0.0f, 1.0f);
         ClearPass(solidFBO, 1.0f, 0.0f, 0.0f, 1.0f);
     }
 
+    // UI SOLID STAMP (interactive UI catches the mouse instead of passing it through).
+    // Without a camera the GUI is hidden, and the solid FBO is already all solid
+    if (hasCamera && uiSystem != nullptr) {
+        glBindFramebuffer(GL_FRAMEBUFFER, solidFBO);
+        uiSystem->RenderSolid();
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
 
     // FINAL PASS
     window->Clear();
@@ -231,6 +255,18 @@ void RenderingSystem::RenderCycle()
     glBindVertexArray(screenquadVAO);
     glBindTexture(GL_TEXTURE_2D, worldFBT);
     glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    if (uiSystem != nullptr) {
+        if (hasCamera) {
+            // UI PASS (on top of the world, straight to the window, in pixels)
+            uiSystem->Render();
+        }
+        else {
+            // NO CAMERA: only the message over the black world. OnGUI still
+            // ran this frame, but its GUI is neither drawn nor interactive
+            uiSystem->RenderMessage("No camera available");
+        }
+    }
 
     window->SwapBuffers();
 }
@@ -365,6 +401,37 @@ Sprite& RenderingSystem::GetSprite(int spriteIndex)
     return *(loadedSprites[spriteIndex].get());
 }
 
+int RenderingSystem::LoadFont(const std::string& path, float sizePx)
+{
+    PathSystem* pathSystem = SystemRegistry::GetSystem<PathSystem>();
+    std::string assetsPath = pathSystem->GetAssetsPath();
+
+    loadedFonts.push_back(std::make_unique<Font>(pathSystem->GetBinaryContents(assetsPath + path), sizePx));
+
+    return (loadedFonts.size() - 1);
+}
+
+void RenderingSystem::LoadInternalFont(const std::string& path, float sizePx)
+{
+    PathSystem* pathSystem = SystemRegistry::GetSystem<PathSystem>();
+    std::string resourcesPath = pathSystem->GetResourcesPath();
+
+    loadedFonts.push_back(std::make_unique<Font>(pathSystem->GetBinaryContents(resourcesPath + path), sizePx));
+}
+
+bool RenderingSystem::IsValidFontIndex(int fontIndex) const
+{
+    return fontIndex >= 0 && (size_t)fontIndex < loadedFonts.size();
+}
+
+Font& RenderingSystem::GetFont(int fontIndex)
+{
+    if (!IsValidFontIndex(fontIndex))
+        throw std::runtime_error("Font index out of bounds: " + std::to_string(fontIndex));
+
+    return *(loadedFonts[fontIndex].get());
+}
+
 void RenderingSystem::SetAnimationFramerate(int framerate)
 {
     animationFramerate = framerate;
@@ -378,6 +445,29 @@ int RenderingSystem::GetAnimationFramerate() const
 float RenderingSystem::GetFramesInTimeInterval(float time) const
 {
     return (time * (float)animationFramerate);
+}
+
+bool RenderingSystem::HasActiveCamera() const
+{
+    // A destroyed camera already cleared Camera::main (OnMarkedForDestruction)
+    return Camera::main != nullptr && Camera::main->enabled && Camera::main->gameObject.active;
+}
+
+void RenderingSystem::ResizeFramebuffers(int width, int height)
+{
+    // The callback can only fire from glfwPollEvents, after Init, but stay safe
+    if (worldFBT == 0 || solidFBT == 0)
+        return;
+
+    // Same formats as ConfigPostProcessing. The FBOs keep their attachments:
+    // only the textures' storage changes
+    glBindTexture(GL_TEXTURE_2D, worldFBT);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+
+    glBindTexture(GL_TEXTURE_2D, solidFBT);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, width, height, 0, GL_RED, GL_UNSIGNED_BYTE, NULL);
+
+    glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 bool RenderingSystem::IsPositionSolid(int x, int y, Vector2 size) const

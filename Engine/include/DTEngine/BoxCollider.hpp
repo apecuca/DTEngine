@@ -9,6 +9,11 @@ namespace DTEngine
 {
 
 struct Bounds;
+class Rigidbody;
+
+// How two colliders' values are combined on contact.
+// Order = priority when two colliders disagree (higher wins)
+enum class CombineMode { Average, Minimum, Maximum };
 
 class BoxCollider : public Component
 {
@@ -19,11 +24,17 @@ public:
 public:
 	Bounds GetBounds() const;
 
+	// Rigidbody this collider belongs to: the one on its own object or on the
+	// nearest ancestor. Colliders sharing it form a compound body: they move
+	// with it and don't collide with each other. nullptr = static collider
+	Rigidbody* GetAttachedRigidbody() const;
+
 public:
 	Vector2 size;
 	Vector2 offset;
 	bool sensor;
 	float   bounciness;
+	CombineMode bounceCombine;
 	float   friction;
 };
 

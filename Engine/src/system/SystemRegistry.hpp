@@ -2,6 +2,7 @@
 #define DTENGINE_INTERNALWORKS_H
 
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <typeindex>
 
@@ -16,6 +17,9 @@ class TimeSystem;
 class InputSystem;
 class InternalSystem;
 class PhysicsSystem;
+class UISystem;
+class ApplicationSystem;
+struct ApplicationInfo;
 
 class SystemRegistry
 {
@@ -39,7 +43,7 @@ public:
     }
 
 private:
-    bool InitWorks(const std::string& assetsPath, const std::string& resourcesPath);
+    bool InitWorks(const ApplicationInfo& appInfo, const std::string& assetsPath, const std::string& resourcesPath);
     bool IsFullyWorking() const;
     void UnloadEverything();
 
@@ -55,6 +59,8 @@ private:
     std::unique_ptr<TimeSystem> timeSystem;
     std::unique_ptr<InputSystem> inputSystem;
     std::unique_ptr<PhysicsSystem> physicsSystem;
+    std::unique_ptr<UISystem> uiSystem;
+    std::unique_ptr<ApplicationSystem> applicationSystem;
 };
 
 }

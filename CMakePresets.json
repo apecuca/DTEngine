@@ -2,42 +2,52 @@
   "version": 6,
   "configurePresets": [
     {
-      "name": "mingw-gcc-15-release",
-      "displayName": "MinGW GCC 15.2.0 Release",
-      "description": "Build Release usando GCC 15.2.0 (x86-w64-mingw32) com vcpkg",
-      "generator": "MinGW Makefiles",
-      "binaryDir": "${sourceDir}/build/mingw-release",
+      "name": "msvc-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "environment": {
+        "VCPKG_BINARY_SOURCES": "clear;files,${sourceDir}/build/vcpkg_cache,readwrite"
+      },
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_C_COMPILER": "C:/mingw64/bin/x86_64-w64-mingw32-gcc.exe",
-        "CMAKE_CXX_COMPILER": "C:/mingw64/bin/x86_64-w64-mingw32-g++.exe",
-        "CMAKE_TOOLCHAIN_FILE": "C:/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "VCPKG_TARGET_TRIPLET": "x64-mingw-dynamic"
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_TARGET_TRIPLET": "x64-windows"
       }
     },
     {
-      "name": "mingw-gcc-15-debug",
-      "displayName": "MinGW GCC 15.2.0 Debug",
-      "description": "Build Debug usando GCC 15.2.0 (x86-w64-mingw32) com vcpkg",
-      "generator": "MinGW Makefiles",
-      "binaryDir": "${sourceDir}/build/mingw-debug",
+      "name": "msvc-release",
+      "displayName": "MSVC Release",
+      "description": "Build Release usando MSVC (cl.exe) e Ninja com vcpkg",
+      "inherits": "msvc-base",
+      "binaryDir": "${sourceDir}/build/msvc-release",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_TOOLCHAIN_FILE": "C:/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "CMAKE_C_COMPILER": "C:/mingw64/bin/x86_64-w64-mingw32-gcc.exe",
-        "CMAKE_CXX_COMPILER": "C:/mingw64/bin/x86_64-w64-mingw32-g++.exe",
-        "VCPKG_TARGET_TRIPLET": "x64-mingw-dynamic"
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "msvc-debug",
+      "displayName": "MSVC Debug",
+      "description": "Build Debug usando MSVC (cl.exe) e Ninja com vcpkg",
+      "inherits": "msvc-base",
+      "binaryDir": "${sourceDir}/build/msvc-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
       }
     }
   ],
   "buildPresets": [
     {
-      "name": "mingw-gcc-15-release",
-      "configurePreset": "mingw-gcc-15-release"
+      "name": "msvc-release",
+      "configurePreset": "msvc-release"
     },
     {
-      "name": "mingw-gcc-15-debug",
-      "configurePreset": "mingw-gcc-15-debug"
+      "name": "msvc-debug",
+      "configurePreset": "msvc-debug"
     }
   ]
 }

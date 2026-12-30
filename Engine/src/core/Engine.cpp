@@ -10,6 +10,8 @@
 #include "system/TimeSystem.hpp"
 #include "system/InputSystem.hpp"
 #include "system/PhysicsSystem.hpp"
+#include "system/UISystem.hpp"
+#include "system/ApplicationSystem.hpp"
 
 #include "GLFW/glfw3.h"
 #include <stdexcept>
@@ -23,14 +25,13 @@ Engine::~Engine()
     //
 }
 
-Engine::Engine(const std::string& assetsPath, const std::string& resourcesPath)
+Engine::Engine(const ApplicationInfo& info)
 {
-    // Internal stuff
+    // Internal stuff. Folder names are relative to the executable's dir and
+    // must match the destinations of dtengine_setup_target (Engine/cmake/DTEngine.cmake)
     systemRegistry = std::make_unique<SystemRegistry>();
-    if (!systemRegistry->InitWorks(assetsPath, resourcesPath))
+    if (!systemRegistry->InitWorks(info, "assets", "resources"))
         throw std::runtime_error("Failed to initialize internal systems");
-
-    running = true;
 }
 
 void Engine::Run()
@@ -41,6 +42,8 @@ void Engine::Run()
     TimeSystem* sys_time = systemRegistry->GetSystem<TimeSystem>();
     InputSystem* sys_input = systemRegistry->GetSystem<InputSystem>();
     PhysicsSystem* sys_physics = systemRegistry->GetSystem<PhysicsSystem>();
+    UISystem* sys_ui = systemRegistry->GetSystem<UISystem>();
+    ApplicationSystem* sys_app = systemRegistry->GetSystem<ApplicationSystem>();
 
     // Apply any world load requested before the loop started (e.g. from Game's
     // constructor). LoadWorld only marks the request as pending now.
@@ -77,6 +80,11 @@ void Engine::Run()
         // Update behaviours
         sys_world->UpdateActiveWorld();
 
+        // Immediate-mode GUI, after LateUpdate so it reads this frame's state
+        sys_ui->BeginFrame();
+        sys_world->OnGUIActiveWorld();
+        sys_ui->EndFrame();
+
         // Render call
         sys_rendering->RenderCycle();
 
@@ -84,6 +92,11 @@ void Engine::Run()
         sys_world->OnEndOfFrame();
         sys_input->OnEndOfFrame();
     }
+
+    // Whatever ended the loop (Quit, window closed), IsQuitting is true from
+    // here on: OnApplicationQuit first, then OnDestroy as the world unloads
+    sys_app->BeginShutdown();
+    sys_world->ApplicationQuitActiveWorld();
 
     systemRegistry->UnloadEverything();
 }
@@ -93,8 +106,13 @@ bool Engine::ShouldStop()
     if (!systemRegistry->IsFullyWorking())
         return true;
 
-    if (running && systemRegistry->GetSystem<RenderingSystem>()->IsWindowRunning())
+    // Checked here, at the top of the loop, so the frame that called
+    // ApplicationManager::Quit() still runs to the end
+    if (systemRegistry->GetSystem<ApplicationSystem>()->IsQuitRequested())
+        return true;
+
+    if (systemRegistry->GetSystem<RenderingSystem>()->IsWindowRunning())
         return false;
-    
+
     return true;
 }

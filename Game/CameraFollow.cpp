@@ -31,17 +31,25 @@ void CameraFollow::Update()
 
 void CameraFollow::FixedUpdate()
 {
-    auto cPos = gameObject.transform->GetPosition();
-    auto tPos = Vector2();
+    if (followTarget != nullptr) {
+        auto targetPos = followTarget->GetPosition() + offset;
+        targetPos.y = offset.y;
 
-    if (followTarget)
-        tPos = followTarget->GetPosition();
-
-    auto newPos = DTMath::Lerp(cPos, tPos, 10.0f * TimeManager::GetFixedTimeStep());
-    gameObject.transform->SetPosition(newPos);
+        gameObject.transform->SetPosition(
+            DTMath::Lerp(
+                gameObject.transform->GetPosition(),
+                targetPos,
+                10.0f * TimeManager::GetFixedTimeStep())
+        );
+    }
 }
 
 void CameraFollow::SetTarget(EntityHandle<Transform> target)
 {
     followTarget = target;
+}
+
+void CameraFollow::SetOffset(Vector2 _offset)
+{
+    offset = _offset;
 }

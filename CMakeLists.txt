@@ -13,11 +13,17 @@ set(CMAKE_CXX_STANDARD			20)
 set(CMAKE_CXX_STANDARD_REQUIRED	ON)
 set(CMAKE_CXX_EXTENSIONS		OFF)
 
+# Sources and string literals are UTF-8 (the GUI decodes text as UTF-8);
+# without this MSVC uses the system codepage for both
+add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
 # Engine directory
 add_subdirectory(Engine)
 
 # Game directory
-file(GLOB_RECURSE GAME_SOURCES
+# CONFIGURE_DEPENDS: re-runs the glob on every build, so new files are
+# picked up without reconfiguring by hand
+file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Game/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Game/*.hpp"
 )
@@ -32,7 +38,8 @@ add_executable(${EXECUTABLE_NAME} ${GAME_SOURCES})
 # Link libraries
 target_link_libraries(${EXECUTABLE_NAME} 
     PRIVATE
-        Engine
+        DTEngine
 )
 
-add_dependencies(${EXECUTABLE_NAME} copy_resources)
+# Copies Engine/resources and Game/Assets next to the executable
+dtengine_setup_target(${EXECUTABLE_NAME} ASSETS Game/Assets)
