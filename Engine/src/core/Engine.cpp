@@ -1,19 +1,16 @@
 #include <DTEngine/Engine.hpp>
 
 #include <DTEngine/Window.hpp>
-#include <DTEngine/World.hpp>
 
 #include "system/WorldSystem.hpp"
 #include "system/RenderingSystem.hpp"
 #include "system/SystemRegistry.hpp"
-#include "system/PathSystem.hpp"
 #include "system/TimeSystem.hpp"
 #include "system/InputSystem.hpp"
 #include "system/PhysicsSystem.hpp"
 #include "system/UISystem.hpp"
 #include "system/ApplicationSystem.hpp"
 
-#include "GLFW/glfw3.h"
 #include <stdexcept>
 
 //std::unique_ptr<DTEngine::World> DTEngine::Engine::activeWorld;

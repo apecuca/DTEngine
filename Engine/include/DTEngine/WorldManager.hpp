@@ -7,9 +7,7 @@
 // 
 
 #include <DTEngine/GameObject.hpp>
-#include <DTEngine/EntityHandle.hpp>
 
-#include <memory>
 #include <functional>
 #include <string>
 
@@ -24,8 +22,8 @@ public:
     static int RegisterWorld(const std::string& name, std::function<void()> startFunction, bool defaultObjects = true);
     static void LoadWorld(int index);
     static void LoadWorld(const std::string& name);
-    static EntityHandle<GameObject> Instantiate(const std::string& name = "GameObject");
-    static void Destroy(const EntityHandle<GameObject>& object);
+    static EHandle<GameObject> Instantiate(const std::string& name = "GameObject");
+    static void Destroy(const EHandle<GameObject>& object);
     static void Destroy(GameObject& object);
     static void Destroy(GameObject* object);
 

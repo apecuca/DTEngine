@@ -2,7 +2,6 @@
 
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GameObject.hpp>
-#include <DTEngine/EntityHandle.hpp>
 
 namespace DTEngine {
     class Rigidbody;
@@ -33,7 +32,7 @@ private:
     void HandleMovement();
 
 private:
-    EntityHandle<Rigidbody> rb;
+    EHandle<Rigidbody> rb;
 
     float moveSpeed = 4.0f;
     float jumpForce = 7.5f;

@@ -4,7 +4,6 @@
 #include <DTEngine/GUI.hpp>
 #include <DTEngine/GUILayout.hpp>
 #include <DTEngine/InputManager.hpp>
-#include <DTEngine/RenderingManager.hpp>
 #include <DTEngine/WorldManager.hpp>
 
 #include <cmath>

@@ -2,7 +2,6 @@
 
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GameObject.hpp>
-#include <DTEngine/EntityHandle.hpp>
 
 using namespace DTEngine;
 
@@ -32,8 +31,8 @@ private:
     float coinBaseTime = 40.0f;
     float coinTimeOffset = 7.5f;
 
-    std::vector<EntityHandle<GameObject>> liveCoins;
+    std::vector<EHandle<GameObject>> liveCoins;
 
 public:
-    static EntityHandle<GameManager> instance;
+    static EHandle<GameManager> instance;
 };

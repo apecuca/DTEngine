@@ -1,7 +1,5 @@
 #include "Game.hpp"
 
-#include <DTEngine/World.hpp>
-#include <DTEngine/Component.hpp>
 #include <DTEngine/SpriteRenderer.hpp>
 #include <DTEngine/WorldManager.hpp>
 #include <DTEngine/RenderingManager.hpp>
@@ -20,12 +18,10 @@
 #include "UI/MainMenu.hpp"
 #include "Managers/GameManager.hpp"
 
-#include <iostream>
-
 using namespace DTEngine;
 
 namespace {
-    EntityHandle<GameObject> GenerateGroundObj()
+    EHandle<GameObject> GenerateGroundObj()
     {
         auto obj = WorldManager::Instantiate();
         obj->SetLayer("Ground");

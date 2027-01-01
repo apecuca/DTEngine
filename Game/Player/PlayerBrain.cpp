@@ -3,12 +3,9 @@
 #include <DTEngine/Camera.hpp>
 #include <DTEngine/ScreenManager.hpp>
 #include <DTEngine/TimeManager.hpp>
-#include <DTEngine/BoxCollider.hpp>
 
 #include "PlayerMovement.hpp"
 #include "../Managers/GameManager.hpp"
-
-#include <iostream>
 
 PlayerBrain::~PlayerBrain()
 {

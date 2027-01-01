@@ -14,7 +14,7 @@
 #include <iostream>
 #include <stdexcept>
 
-EntityHandle<GameManager> GameManager::instance;
+EHandle<GameManager> GameManager::instance;
 
 GameManager::~GameManager()
 {
@@ -101,7 +101,7 @@ Vector2 GameManager::GetNearestCoinPos(Vector2 pos) const
         return Vector2();
 
     float dist = std::numeric_limits<float>::max();
-    auto handle = EntityHandle<GameObject>();
+    auto handle = EHandle<GameObject>();
     for (const auto c : liveCoins) {
         float cDist = std::abs(c->transform->GetPosition().x - pos.x);
         if (cDist >= dist) 
@@ -122,8 +122,8 @@ void GameManager::OnCoinCollected(GameObject& coin)
     std::cout << "Coin!" << std::endl;
 
     // Removed before Destroy: after it Get() returns nullptr, and
-    // EntityHandle's operator== (which compares Get()) can't find the coin
-    std::erase_if(liveCoins, [&coin](const EntityHandle<GameObject>& c) { return c.Get() == &coin; });
+    // EHandle's operator== (which compares Get()) can't find the coin
+    std::erase_if(liveCoins, [&coin](const EHandle<GameObject>& c) { return c.Get() == &coin; });
     WorldManager::Destroy(coin);
 }
 

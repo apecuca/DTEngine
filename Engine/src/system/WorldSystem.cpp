@@ -3,7 +3,6 @@
 #include <DTEngine/World.hpp>
 #include "system/SystemRegistry.hpp"
 #include "system/UISystem.hpp"
-#include <DTEngine/WorldManager.hpp>
 #include <DTEngine/Camera.hpp>
 
 using namespace DTEngine;

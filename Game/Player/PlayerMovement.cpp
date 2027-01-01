@@ -4,8 +4,6 @@
 #include <DTEngine/PhysicsManager.hpp>
 #include <DTEngine/Rigidbody.hpp>
 
-#include "PlayerInput.hpp"
-
 #include <cmath>
 
 PlayerMovement::~PlayerMovement()

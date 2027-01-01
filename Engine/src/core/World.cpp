@@ -53,7 +53,7 @@ World::World(std::string _name) :
     //
 }
 
-EntityHandle<GameObject> World::Instantiate(const std::string name)
+EHandle<GameObject> World::Instantiate(const std::string name)
 {
     PoolSystem* pool = SystemRegistry::GetSystem<PoolSystem>();
 
@@ -62,10 +62,10 @@ EntityHandle<GameObject> World::Instantiate(const std::string name)
     pendingAwake.emplace_back(ref);
     pendingStart.emplace_back(ref);
 
-    return EntityHandle<GameObject>(ref);
+    return EHandle<GameObject>(ref);
 }
 
-void World::Destroy(const EntityHandle<GameObject>& obj)
+void World::Destroy(const EHandle<GameObject>& obj)
 {
     Destroy(obj.Get());
 }

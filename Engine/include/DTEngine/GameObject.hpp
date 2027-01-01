@@ -4,12 +4,9 @@
 #include <DTEngine/Entity.hpp>
 
 #include <DTEngine/Transform.hpp>
-#include <DTEngine/EntityHandle.hpp>
-#include <DTEngine/Utils.hpp>
 
 #include <memory>
 #include <stdexcept>
-#include <ostream>
 #include <typeinfo>
 #include <vector>
 
@@ -31,7 +28,7 @@ public:
 public:
     // Handle to this object's own slot in the pool; invalid for objects
     // that live outside the pool (e.g. the World itself)
-    EntityHandle<GameObject> GetHandle() const;
+    EHandle<GameObject> GetHandle() const;
 
     void SetLayer(const std::string& layerName);
     std::string GetLayer() const;
@@ -45,23 +42,23 @@ public:
     //
 
     template <typename T>
-    EntityHandle<T> AddComponent()
+    EHandle<T> AddComponent()
     {
         static_assert(std::derived_from<T, Component>);
 
-        return EntityHandle<T>(AddComponentImpl(std::make_unique<T>(*this)));
+        return EHandle<T>(AddComponentImpl(std::make_unique<T>(*this)));
     }
 
     template <typename T>
-    EntityHandle<T> GetComponent()
+    EHandle<T> GetComponent()
     {
         static_assert(std::derived_from<T, Component>);
 
-        return EntityHandle<T>(FindComponentImpl(typeid(T)));
+        return EHandle<T>(FindComponentImpl(typeid(T)));
     }
 
     template <typename T>
-    EntityHandle<T> GetComponent() const
+    EHandle<T> GetComponent() const
     {
         static_assert(std::derived_from<T, Component>);
 
@@ -108,7 +105,7 @@ private:
     void ReceiveSensorMessage(Collision& collision);
 
 public:
-    EntityHandle<Transform> transform;
+    EHandle<Transform> transform;
 
     bool active = true;
     bool clickable = true;

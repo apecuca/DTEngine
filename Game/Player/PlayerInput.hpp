@@ -2,7 +2,6 @@
 
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GameObject.hpp>
-#include <DTEngine/EntityHandle.hpp>
 
 class PlayerMovement;
 

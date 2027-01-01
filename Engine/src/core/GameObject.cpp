@@ -1,6 +1,5 @@
 #include <GameObject.hpp>
 
-#include <DTEngine/World.hpp>
 #include <DTEngine/Component.hpp>
 #include <DTEngine/BoxCollider.hpp>
 #include "system/SystemRegistry.hpp"
@@ -8,7 +7,6 @@
 #include "system/PoolSystem.hpp"
 #include "system/UISystem.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <iostream>
 #include <string>
@@ -157,9 +155,9 @@ EntitySlotRef GameObject::FindComponentImpl(const std::type_info& type) const
     return found;
 }
 
-EntityHandle<GameObject> GameObject::GetHandle() const
+EHandle<GameObject> GameObject::GetHandle() const
 {
-    return EntityHandle<GameObject>(selfRef);
+    return EHandle<GameObject>(selfRef);
 }
 
 void GameObject::SetLayer(const std::string& layerName)

@@ -4,7 +4,6 @@
 #include "system/InternalSystem.hpp"
 
 #include <DTEngine/Entity.hpp>
-#include <DTEngine/EntityHandle.hpp>
 
 #include <memory>
 #include <deque>
@@ -29,17 +28,17 @@ public:
     void Release(Entity* entity);
 
     template <typename T, typename... Args>
-    EntityHandle<T> PoolEntity(Args&&... args)
+    EHandle<T> PoolEntity(Args&&... args)
     {
         static_assert(std::derived_from<T, Entity>);
         static_assert(std::constructible_from<T, Args...>,
            "T has no compatible constructor with passed parameters");
 
-        return EntityHandle<T>(Acquire(std::make_unique<T>(std::forward<Args>(args)...)));
+        return EHandle<T>(Acquire(std::make_unique<T>(std::forward<Args>(args)...)));
     }
 
     template <typename T>
-    void DeleteEntity(EntityHandle<T>& handle)
+    void DeleteEntity(EHandle<T>& handle)
     {
         // Bypasses the handle's marked-for-destruction check: a marked
         // entity still owns its slot and must be releasable

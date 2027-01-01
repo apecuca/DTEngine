@@ -2,10 +2,7 @@
 
 #include <DTEngine/Window.hpp>
 #include <DTEngine/Utils.hpp>
-#include "system/SystemRegistry.hpp"
 #include "utils/InputUtils.hpp"
-
-#include <iostream>
 
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include "GLFW/glfw3.h"

@@ -5,7 +5,6 @@
 #include <fstream>
 #include <stdexcept>
 #include <sstream>
-#include <algorithm>
 #include <filesystem>
 
 #ifdef _WIN32

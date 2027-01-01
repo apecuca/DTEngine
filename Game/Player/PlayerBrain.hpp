@@ -2,7 +2,6 @@
 
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GameObject.hpp>
-#include <DTEngine/EntityHandle.hpp>
 
 #include <cstddef>
 #include <deque>
@@ -69,7 +68,7 @@ private:
     std::deque<PlayerState> memory;
     static constexpr std::size_t MAX_MEMORY = 10;
 
-    EntityHandle<PlayerMovement> p_movement;
+    EHandle<PlayerMovement> p_movement;
 
     // Fixed camera: same reference the invisible ground is built from
     Vector2 screenBounds;

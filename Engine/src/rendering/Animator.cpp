@@ -6,9 +6,6 @@
 #include "system/RenderingSystem.hpp"
 #include "system/TimeSystem.hpp"
 
-#include <iostream>
-#include <algorithm>
-
 using namespace DTEngine;
 
 Animator::~Animator()

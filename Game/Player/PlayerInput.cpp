@@ -4,10 +4,6 @@
 #include <DTEngine/PhysicsManager.hpp>
 #include <DTEngine/Camera.hpp>
 
-#include "PlayerMovement.hpp"
-
-#include <iostream>
-
 LayerMask playerLayer;
 
 PlayerInput::~PlayerInput() 

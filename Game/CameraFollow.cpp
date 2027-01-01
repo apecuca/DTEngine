@@ -1,10 +1,7 @@
 #include "CameraFollow.hpp"
 
-#include <DTEngine/Camera.hpp>
 #include <DTEngine/InputManager.hpp>
 #include <DTEngine/TimeManager.hpp>
-
-#include <iostream>
 
 using namespace DTEngine;
 
@@ -44,7 +41,7 @@ void CameraFollow::FixedUpdate()
     }
 }
 
-void CameraFollow::SetTarget(EntityHandle<Transform> target)
+void CameraFollow::SetTarget(EHandle<Transform> target)
 {
     followTarget = target;
 }

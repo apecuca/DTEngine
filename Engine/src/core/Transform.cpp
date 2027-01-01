@@ -44,12 +44,12 @@ Transform::Transform(GameObject& _gameObject) :
     //
 }
 
-EntityHandle<Transform> Transform::GetHandle() const
+EHandle<Transform> Transform::GetHandle() const
 {
-    return EntityHandle<Transform>(selfRef);
+    return EHandle<Transform>(selfRef);
 }
 
-void Transform::SetParent(const EntityHandle<Transform>& newParent)
+void Transform::SetParent(const EHandle<Transform>& newParent)
 {
     Transform* target = newParent.Get();
 
@@ -76,7 +76,7 @@ void Transform::SetParent(const EntityHandle<Transform>& newParent)
         current->RemoveChild(GetHandle());
 
     if (target == nullptr) {
-        parent = EntityHandle<Transform>{};
+        parent = EHandle<Transform>{};
     } else {
         parent = newParent;
         target->AddChild(GetHandle());
@@ -87,12 +87,12 @@ void Transform::SetParent(const EntityHandle<Transform>& newParent)
     SetPosition(worldPosition);
 }
 
-EntityHandle<Transform> Transform::GetParent() const
+EHandle<Transform> Transform::GetParent() const
 {
     return parent;
 }
 
-void Transform::AddChild(const EntityHandle<Transform>& obj)
+void Transform::AddChild(const EHandle<Transform>& obj)
 {
     int position;
     if (HasChild(obj, position))
@@ -101,7 +101,7 @@ void Transform::AddChild(const EntityHandle<Transform>& obj)
     children.emplace_back(obj);
 }
 
-void Transform::RemoveChild(const EntityHandle<Transform>& obj)
+void Transform::RemoveChild(const EHandle<Transform>& obj)
 {
     int position;
     if (!HasChild(obj, position))
@@ -112,7 +112,7 @@ void Transform::RemoveChild(const EntityHandle<Transform>& obj)
 
 void Transform::PruneChildren()
 {
-    std::erase_if(children, [](const EntityHandle<Transform>& child) {
+    std::erase_if(children, [](const EHandle<Transform>& child) {
         return !child.IsValid();
     });
 }
@@ -124,7 +124,7 @@ int Transform::ChildCount()
     return static_cast<int>(children.size());
 }
 
-EntityHandle<Transform> Transform::ChildAt(int position)
+EHandle<Transform> Transform::ChildAt(int position)
 {
     PruneChildren();
 
@@ -134,7 +134,7 @@ EntityHandle<Transform> Transform::ChildAt(int position)
     return children.at(position);
 }
 
-bool Transform::HasChild(const EntityHandle<Transform>& obj, int& outPosition)
+bool Transform::HasChild(const EHandle<Transform>& obj, int& outPosition)
 {
     PruneChildren();
 

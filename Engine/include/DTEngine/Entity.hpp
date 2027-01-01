@@ -2,7 +2,7 @@
 #define DTENGINE_ENTITY_H
 
 #include <DTEngine/Utils.hpp>
-#include <DTEngine/EntityHandle.hpp>
+#include <DTEngine/EHandle.hpp>
 
 #include <cstdint>
 #include <vector>
@@ -13,7 +13,7 @@ namespace DTEngine
 class Entity
 {
 template <typename T>
-friend struct EntityHandle;
+friend struct EHandle;
 friend class PoolSystem;
 
 public:

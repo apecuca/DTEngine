@@ -5,9 +5,6 @@
 #include <DTEngine/GUILayout.hpp>
 #include <DTEngine/GUIStyle.hpp>
 #include <DTEngine/Utils.hpp>
-#include <DTEngine/RenderingManager.hpp>
-#include <DTEngine/Sprite.hpp>
-#include <DTEngine/TimeManager.hpp>
 #include <DTEngine/Camera.hpp>
 #include <DTEngine/WorldManager.hpp>
 #include <DTEngine/ApplicationManager.hpp>

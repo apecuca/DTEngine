@@ -10,7 +10,6 @@
 #include "system/UISystem.hpp"
 #include "system/ApplicationSystem.hpp"
 
-#include <iostream>
 #include <stdexcept>
 
 using namespace DTEngine;

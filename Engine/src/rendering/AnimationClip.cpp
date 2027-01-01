@@ -3,8 +3,6 @@
 #include "system/SystemRegistry.hpp"
 #include "system/RenderingSystem.hpp"
 
-#include <algorithm>
-
 using namespace DTEngine;
 
 AnimationClip::AnimationClip(bool _loop) :

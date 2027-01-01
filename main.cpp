@@ -3,8 +3,6 @@
 #include <DTEngine/Engine.hpp>
 #include "Game/Game.hpp"
 
-#include <stdexcept>
-
 int main(int, char**){
     std::cout << "Hello, from DTEngine!\n";
     

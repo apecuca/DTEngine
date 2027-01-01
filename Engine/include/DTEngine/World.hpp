@@ -2,9 +2,7 @@
 #define DTENGINE_WORLD_H
 
 #include <DTEngine/GameObject.hpp>
-#include <DTEngine/EntityHandle.hpp>
 
-#include <memory>
 #include <vector>
 
 namespace DTEngine
@@ -19,10 +17,10 @@ public:
     World(std::string _name);
 
     // Instantiated a new object in the world
-    EntityHandle<GameObject> Instantiate(const std::string name);
+    EHandle<GameObject> Instantiate(const std::string name);
 
     // Destroys an object instantiated in the world
-    void Destroy(const EntityHandle<GameObject>& obj);
+    void Destroy(const EHandle<GameObject>& obj);
     void Destroy(GameObject& obj);
     void Destroy(GameObject* obj);
 

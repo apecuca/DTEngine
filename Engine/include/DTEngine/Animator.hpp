@@ -4,7 +4,6 @@
 #include <DTEngine/Component.hpp>
 
 #include <DTEngine/AnimationClip.hpp>
-#include <DTEngine/EntityHandle.hpp>
 #include <DTEngine/SpriteRenderer.hpp>
 
 #include <vector>
@@ -50,7 +49,7 @@ private:
 	float timer = 0.0f;
 	int currentFrame = 0;
 
-	EntityHandle<SpriteRenderer> spr;
+	EHandle<SpriteRenderer> spr;
 };
 
 }

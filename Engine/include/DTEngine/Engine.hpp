@@ -4,7 +4,6 @@
 
 #include <DTEngine/ApplicationManager.hpp>
 
-#include <iostream>
 #include <memory>
 
 namespace DTEngine {

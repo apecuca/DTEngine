@@ -6,7 +6,6 @@
 #include <DTEngine/Utils.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <iostream>
 
 using namespace DTEngine;

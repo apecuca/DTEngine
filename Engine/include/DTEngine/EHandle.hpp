@@ -1,5 +1,5 @@
-#ifndef DTENGINE_ENTITYHANDLE_H
-#define DTENGINE_ENTITYHANDLE_H
+#ifndef DTENGINE_EHANDLE_H
+#define DTENGINE_EHANDLE_H
 
 #include <cassert>
 #include <concepts>
@@ -27,15 +27,15 @@ struct EntitySlotRef
 };
 
 template<typename T>
-struct EntityHandle
+struct EHandle
 {
 friend class PoolSystem;
 
 public:
-    EntityHandle() = default;
-    explicit EntityHandle(EntitySlotRef ref) : ref(ref) {}
+    EHandle() = default;
+    explicit EHandle(EntitySlotRef ref) : ref(ref) {}
 
-    EntityHandle(std::nullptr_t) : EntityHandle() {}
+    EHandle(std::nullptr_t) : EHandle() {}
 
     // A handle is valid while its slot keeps the same generation and the
     // entity is not queued for destruction. The cast keeps the expression
@@ -57,11 +57,11 @@ public:
     T* operator->() const
     {
         T* entity = Get();
-        assert(entity != nullptr && "Accessing an invalid EntityHandle");
+        assert(entity != nullptr && "Accessing an invalid EHandle");
         return entity;
     }
 
-    bool operator == (const EntityHandle& other) const
+    bool operator == (const EHandle& other) const
     {
         return Get() == other.Get();
     }

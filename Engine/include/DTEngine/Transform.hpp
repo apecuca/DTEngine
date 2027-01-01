@@ -17,15 +17,15 @@ public:
 	Transform(GameObject& _gameObject);
 
 	// Handle to this transform's own slot in the pool
-	EntityHandle<Transform> GetHandle() const;
+	EHandle<Transform> GetHandle() const;
 
 	// An invalid handle makes the transform a root (no parent)
-	void SetParent(const EntityHandle<Transform>& newParent);
-	EntityHandle<Transform> GetParent() const;
+	void SetParent(const EHandle<Transform>& newParent);
+	EHandle<Transform> GetParent() const;
 
 	int ChildCount();
-	EntityHandle<Transform> ChildAt(int position);
-	bool HasChild(const EntityHandle<Transform>& obj, int& outPosition);
+	EHandle<Transform> ChildAt(int position);
+	bool HasChild(const EHandle<Transform>& obj, int& outPosition);
 
 	//
 	// World-space transform, composed up the parent hierarchy.
@@ -49,15 +49,15 @@ public:
 	float localRotation;
 
 private:
-	void AddChild(const EntityHandle<Transform>& obj);
-	void RemoveChild(const EntityHandle<Transform>& obj);
+	void AddChild(const EHandle<Transform>& obj);
+	void RemoveChild(const EHandle<Transform>& obj);
 
 	// Drops invalidated child handles
 	void PruneChildren();
 
 private:
-	EntityHandle<Transform> parent;
-	std::vector<EntityHandle<Transform>> children;
+	EHandle<Transform> parent;
+	std::vector<EHandle<Transform>> children;
 
 };
 

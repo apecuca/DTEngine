@@ -23,12 +23,12 @@ void WorldManager::LoadWorld(const std::string& name)
     return SystemRegistry::GetSystem<WorldSystem>()->LoadWorld(name);
 }
 
-EntityHandle<GameObject> WorldManager::Instantiate(const std::string& name)
+EHandle<GameObject> WorldManager::Instantiate(const std::string& name)
 {
     return SystemRegistry::GetSystem<WorldSystem>()->GetActiveWorld()->Instantiate(name);
 }
 
-void WorldManager::Destroy(const EntityHandle<GameObject>& object)
+void WorldManager::Destroy(const EHandle<GameObject>& object)
 {
     SystemRegistry::GetSystem<WorldSystem>()->GetActiveWorld()->Destroy(object);
 }

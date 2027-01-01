@@ -2,7 +2,6 @@
 
 #include <DTEngine/Component.hpp>
 #include <DTEngine/GameObject.hpp>
-#include <DTEngine/EntityHandle.hpp>
 
 class PlayerInput;
 class PlayerBrain;
@@ -21,7 +20,7 @@ public:
 	void OnGUI() override;
 	void OnApplicationQuit() override;
 
-	void SetPlayerHandles(EntityHandle<PlayerInput>& input, EntityHandle<PlayerBrain>& brain) {
+	void SetPlayerHandles(EHandle<PlayerInput>& input, EHandle<PlayerBrain>& brain) {
 		p_input = input;
 		p_brain = brain;
 	}
@@ -32,9 +31,9 @@ private:
 	void DrawDebugHud();
 
 private:
-	EntityHandle<PlayerInput> p_input;
-	EntityHandle<PlayerBrain> p_brain;
-	EntityHandle<GameManager> mng_game;
+	EHandle<PlayerInput> p_input;
+	EHandle<PlayerBrain> p_brain;
+	EHandle<GameManager> mng_game;
 
 	bool menuOpen = false;
 	bool debugging = true;
